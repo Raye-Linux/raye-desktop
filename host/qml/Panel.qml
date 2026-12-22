@@ -202,6 +202,9 @@ Window {
 
             Loader {
                 id: clock
+                // read again when the bar turns: its labels keep their old places
+                readonly property bool turned: panel.vertical
+                onTurnedChanged: { active = false; active = true }
                 source: Views.url("org.raye.clock", "ClockButton.qml")
                 onLoaded: {
                     item.now = Qt.binding(() => panel.shell.now)
