@@ -83,7 +83,10 @@ int main(int argc, char **argv)
     qputenv("QT_WAYLAND_DISABLE_FIXED_POSITIONS", "1");
     // with widgets: the menus, "New" and Properties of the desktop's files
     QApplication app(argc, argv);
-    app.setApplicationName(QStringLiteral("raye-desktop-shell"));
+    // The name the keys are kept under: the same keys in both desktops, with
+    // the user's own changes, and neither desktop keeps one from the other
+    app.setApplicationName(QStringLiteral("plasmashell"));
+    app.setApplicationDisplayName(QStringLiteral("Raye Desktop"));
     // KWin reads the interfaces it may use from this entry
     app.setDesktopFileName(QStringLiteral("org.raye.desktopshell"));
     app.setQuitOnLastWindowClosed(false);
