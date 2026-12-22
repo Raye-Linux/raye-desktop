@@ -13,7 +13,6 @@ pub type Properties = HashMap<String, OwnedValue>;
 /// The picture is drawn at 16 to 32 px; twice that for a scaled screen.
 const PICTURE: i32 = 64;
 const LARGEST_PICTURE: i32 = 1024;
-const DEEPEST_MENU: usize = 8;
 const MOST_ROWS: usize = 500;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
@@ -54,7 +53,6 @@ pub struct Row {
     pub checked: bool,
     pub icon: String,
     pub submenu: bool,
-    pub rows: Vec<Row>,
 }
 
 fn inner<'a, 'v>(value: &'a Value<'v>) -> &'a Value<'v> {
@@ -89,7 +87,7 @@ pub fn item(key: &str, p: &Properties) -> Item {
     let theme = text(p, "IconThemePath");
     let named = |name: &str| {
         let icon = text(p, name);
-        find_icon(&theme, &icon).map_or(icon, |f| f.to_string_lossy().into_owned())
+        known_icon(&theme, &icon).map_or(icon, |f| f.to_string_lossy().into_owned())
     };
     let mut icon = String::new();
     let mut picture = None;
@@ -168,6 +166,26 @@ pub fn base64(bytes: &[u8]) -> String {
 
 /// A program's own icon folder: the file for `name`, an SVG first, else the
 /// largest one. None for an icon of the theme.
+/// As find_icon, without looking again for a file that is still there: some
+/// programs change their icon several times a second.
+fn known_icon(folder: &str, name: &str) -> Option<PathBuf> {
+    static FOUND: std::sync::Mutex<Vec<(String, String, PathBuf)>> = std::sync::Mutex::new(Vec::new());
+    let known = |f: &(String, String, PathBuf)| f.0 == folder && f.1 == name;
+    let mut found = FOUND.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(at) = found.iter().position(known) {
+        if found[at].2.exists() {
+            return Some(found[at].2.clone());
+        }
+        found.remove(at);
+    }
+    let icon = find_icon(folder, name)?;
+    if found.len() >= 100 {
+        found.remove(0);
+    }
+    found.push((folder.into(), name.into(), icon.clone()));
+    Some(icon)
+}
+
 pub fn find_icon(folder: &str, name: &str) -> Option<PathBuf> {
     if folder.is_empty() || name.is_empty() || name.contains('/') || !Path::new(folder).is_absolute() {
         return None;
@@ -178,7 +196,7 @@ pub fn find_icon(folder: &str, name: &str) -> Option<PathBuf> {
     while let Some((dir, depth)) = todo.pop() {
         for entry in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
             seen += 1;
-            if seen > 5000 {
+            if seen > 2000 {
                 return best.map(|b| b.1);
             }
             let path = entry.path();
@@ -220,22 +238,13 @@ pub fn label(raw: &str) -> String {
     out.replace(['\n', '\r'], " ")
 }
 
-/// The rows under one entry of a menu: (id, properties, children).
+/// The rows of one level of a menu: (id, properties, children).
 pub fn rows(layout: &Value) -> Vec<Row> {
-    let mut left = MOST_ROWS;
-    children(layout, 0, &mut left)
-}
-
-fn children(layout: &Value, depth: usize, left: &mut usize) -> Vec<Row> {
     let Value::Structure(s) = inner(layout) else { return Vec::new() };
     let Some(Value::Array(list)) = s.fields().get(2) else { return Vec::new() };
     let mut out: Vec<Row> = Vec::new();
-    for entry in list.iter() {
-        if *left == 0 {
-            break;
-        }
-        *left -= 1;
-        let Some(row) = row(inner(entry), depth, left) else { continue };
+    for entry in list.iter().take(MOST_ROWS) {
+        let Some(row) = row(inner(entry)) else { continue };
         // no line at the top, none twice
         if row.separator && out.last().is_none_or(|r| r.separator) {
             continue;
@@ -248,7 +257,7 @@ fn children(layout: &Value, depth: usize, left: &mut usize) -> Vec<Row> {
     out
 }
 
-fn row(entry: &Value, depth: usize, left: &mut usize) -> Option<Row> {
+fn row(entry: &Value) -> Option<Row> {
     let Value::Structure(s) = entry else { return None };
     let Some(Value::I32(id)) = s.fields().first() else { return None };
     let p: Properties = s.fields().get(1)?.try_clone().ok()?.try_into().ok()?;
@@ -269,7 +278,6 @@ fn row(entry: &Value, depth: usize, left: &mut usize) -> Option<Row> {
         toggle: if toggle == "checkmark" || toggle == "radio" { toggle } else { String::new() },
         icon: text(&p, "icon-name"),
         submenu,
-        rows: if submenu && depth < DEEPEST_MENU { children(entry, depth + 1, left) } else { Vec::new() },
     })
 }
 
@@ -360,19 +368,13 @@ mod tests {
     }
 
     #[test]
-    fn a_submenu_holds_its_rows_and_endless_depth_stops() {
-        let mut deep = entry(99, vec![("label", owned("end"))], vec![]);
-        for i in 0..20 {
-            deep = entry(i, vec![("label", owned("more")), ("children-display", owned("submenu"))], vec![deep]);
-        }
-        let mut at = rows(&entry(0, vec![], vec![deep]));
-        let mut depth = 0;
-        while let Some(r) = at.pop() {
-            assert!(r.submenu);
-            at = r.rows;
-            depth += 1;
-        }
-        assert_eq!(depth, DEEPEST_MENU + 1);
+    fn a_submenu_is_marked_and_a_huge_menu_stops() {
+        let inside = entry(99, vec![("label", owned("inside"))], vec![]);
+        let more = entry(1, vec![("label", owned("more")), ("children-display", owned("submenu"))], vec![inside]);
+        let r = rows(&entry(0, vec![], vec![more]));
+        assert!(r.len() == 1 && r[0].submenu);
+        let many = (0..2000).map(|i| entry(i, vec![("label", owned("row"))], vec![])).collect();
+        assert_eq!(rows(&entry(0, vec![], many)).len(), MOST_ROWS);
     }
 
     #[test]

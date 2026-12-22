@@ -84,18 +84,21 @@ void Desktop::move(QAbstractItemModel *model, const QVariantList &rowsMoved, int
     Q_EMIT changed();
 }
 
-void Desktop::expect(const QList<QUrl> &files, int column, int row)
+void Desktop::expect(const QAbstractItemModel *model, const QList<QUrl> &files, int column, int row)
 {
+    const QStringList here = names(model);
     QJsonArray coming;
     for (const QUrl &file : files) {
-        if (!file.fileName().isEmpty())
+        if (!file.fileName().isEmpty() && !here.contains(file.fileName()))
             coming << file.fileName();
     }
     ask({{u"do"_s, u"expect"_s}, {u"names"_s, coming}, {u"at"_s, QJsonArray{column, row}}});
 }
 
-void Desktop::renaming(const QString &from, const QString &to)
+void Desktop::renaming(const QAbstractItemModel *model, const QString &from, const QString &to)
 {
+    if (rowOf(model, to) >= 0)
+        return;
     ask({{u"do"_s, u"rename"_s}, {u"from"_s, from}, {u"to"_s, to}});
 }
 
@@ -111,6 +114,11 @@ int Desktop::next(const QVariantList &cells, int from, int x, int y) const
     for (const QVariant &cell : cells)
         list << QJsonArray{cell.toPoint().x(), cell.toPoint().y()};
     return int(raye_icons_next(QJsonDocument(list).toJson(QJsonDocument::Compact).constData(), uint32_t(qMax(0, from)), x, y));
+}
+
+int Desktop::rowOf(const QAbstractItemModel *model, const QString &name)
+{
+    return name.isEmpty() ? -1 : int(names(model).indexOf(name));
 }
 
 QString Desktop::fileName(const QAbstractItemModel *model, int row)

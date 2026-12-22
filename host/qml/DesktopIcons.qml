@@ -21,6 +21,9 @@ FocusScope {
     property var cells: []
     property int current: -1
     property int anchor: -1
+    // the same two by name: rows move when files come and go
+    property string currentName: ""
+    property string anchorName: ""
     property int hoverRow: -1
     property int dropRow: -1
     property int renaming: -1
@@ -53,8 +56,8 @@ FocusScope {
     Connections {
         target: files
         function onRowsInserted() { arrange.restart() }
-        function onRowsRemoved() { view.current = -1; view.anchor = -1; arrange.restart() }
-        function onModelReset() { view.current = -1; view.anchor = -1; arrange.restart() }
+        function onRowsRemoved() { arrange.restart() }
+        function onModelReset() { arrange.restart() }
         function onLayoutChanged() { arrange.restart() }
         // one role is a selection or a preview; a file that changed is all of them
         function onDataChanged(first, last, roles) { if (roles.length !== 1) arrange.restart() }
@@ -72,15 +75,21 @@ FocusScope {
         id: arrange
         interval: 0
         onTriggered: {
-            if (!view.showIcons)
+            if (!view.showIcons) {
+                // what is not seen must not be trashed by a key
                 view.cells = []
-            else if (files.status === Folder.FolderModel.Ready && view.columns > 0 && view.rows > 0)
+                files.clearSelection()
+            } else if (files.status === Folder.FolderModel.Ready && view.columns > 0 && view.rows > 0) {
                 view.cells = Desktop.layout(files, view.columns, view.rows)
+            }
             // a new or renamed file moves the others to other rows
             view.hoverRow = mouse.containsMouse ? view.rowAt(mouse.mouseX, mouse.mouseY) : -1
-            if (!files.isSelected(view.current)) {
-                view.current = view.selectedRows()[0] ?? -1
-                view.anchor = view.current
+            view.current = Desktop.rowOf(files, view.currentName)
+            view.anchor = Desktop.rowOf(files, view.anchorName)
+            if (view.renaming >= 0) {
+                view.renaming = Desktop.rowOf(files, editor.was)
+                if (view.renaming < 0)
+                    view.endRename()
             }
         }
     }
@@ -101,8 +110,15 @@ FocusScope {
     function select(row) {
         files.clearSelection()
         files.setSelected(row)
+        setCurrent(row, true)
+    }
+    function setCurrent(row, asAnchor) {
         current = row
-        anchor = row
+        currentName = Desktop.fileName(files, row)
+        if (asAnchor) {
+            anchor = row
+            anchorName = currentName
+        }
     }
     function openSelected() {
         const selected = selectedRows()
@@ -133,6 +149,7 @@ FocusScope {
         acceptedButtons: Qt.LeftButton | Qt.RightButton
 
         property int pressRow: -1
+        property string pressName: ""
         property point pressAt
         property bool wasSelected: false
         property bool dragged: false
@@ -143,6 +160,7 @@ FocusScope {
             dragged = false
             pressAt = Qt.point(event.x, event.y)
             pressRow = view.rowAt(event.x, event.y)
+            pressName = pressRow >= 0 ? Desktop.fileName(files, pressRow) : ""
             const many = event.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)
             if (pressRow < 0) {
                 if (!many)
@@ -155,15 +173,14 @@ FocusScope {
             wasSelected = files.isSelected(pressRow)
             if (event.button === Qt.LeftButton && (event.modifiers & Qt.ShiftModifier) && view.anchor >= 0) {
                 files.setRangeSelected(view.anchor, pressRow)
-                view.current = pressRow
+                view.setCurrent(pressRow, false)
             } else if (event.button === Qt.LeftButton && (event.modifiers & Qt.ControlModifier)) {
                 files.toggleSelected(pressRow)
-                view.current = pressRow
-                view.anchor = pressRow
+                view.setCurrent(pressRow, true)
             } else if (!wasSelected) {
                 view.select(pressRow)
             } else {
-                view.current = pressRow
+                view.setCurrent(pressRow, false)
             }
             if (event.button === Qt.RightButton)
                 files.openContextMenu(view, event.modifiers)
@@ -192,7 +209,8 @@ FocusScope {
                 band.visible = false
                 files.unpinSelection()
             }
-            if (!click)
+            // files that came or went since the press moved the rows
+            if (!click || Desktop.fileName(files, pressRow) !== pressName)
                 return
             if (wasSelected)
                 view.select(pressRow)
@@ -201,7 +219,8 @@ FocusScope {
         }
         onDoubleClicked: event => {
             const row = view.rowAt(event.x, event.y)
-            if (row >= 0 && event.button === Qt.LeftButton && !Application.styleHints.singleClickActivation)
+            const plain = !(event.modifiers & (Qt.ControlModifier | Qt.ShiftModifier))
+            if (plain && files.isSelected(row) && event.button === Qt.LeftButton && !Application.styleHints.singleClickActivation)
                 view.openSelected()
         }
         onCanceled: { band.visible = false; files.unpinSelection() }
@@ -237,7 +256,7 @@ FocusScope {
                 return
             }
             if (row < 0)
-                Desktop.expect(event.mimeData.urls, at.x, at.y)
+                Desktop.expect(files, event.mimeData.urls, at.x, at.y)
             files.drop(view, event, row)
         }
     }
@@ -299,11 +318,12 @@ FocusScope {
         const row = renaming
         // the folder may have changed while typing: only ever the same file
         const same = Desktop.fileName(files, row) === editor.was
+        const changed = editor.text !== editor.was
         const name = editor.text.trim().replace(/\//g, "\u2044")
         endRename()
-        if (!same || name === "" || name === "." || name === ".." || name === editor.was)
+        if (!same || !changed || name === "" || name === "." || name === ".." || name === editor.was)
             return
-        Desktop.renaming(editor.was, name)
+        Desktop.renaming(files, editor.was, name)
         files.rename(row, name)
     }
     function endRename() {
@@ -363,14 +383,16 @@ FocusScope {
         const to = current < 0 ? 0 : Desktop.next(cells, current, x, y)
         if (event.modifiers & Qt.ShiftModifier) {
             files.setRangeSelected(anchor < 0 ? to : anchor, to)
-            current = to
+            setCurrent(to, anchor < 0)
         } else {
             select(to)
         }
     }
 
     Keys.onPressed: event => {
-        if (renaming >= 0)
+        // a key still held from the rename must not open or trash anything
+        if (renaming >= 0 || !showIcons
+                || (event.isAutoRepeat && [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Delete].includes(event.key)))
             return
         const ctrl = event.modifiers & Qt.ControlModifier
         event.accepted = true

@@ -13,6 +13,8 @@ Flyout {
     property point anchor
     property Item button: null
     signal menuWanted(string key, Item button)
+    signal opened(string key, Item button)
+    readonly property string hidden: Logic.trayInFlyout(Tray.items).map(i => i.key).join("\n")
 
     layerName: "raye-tray"
     content: card
@@ -40,13 +42,13 @@ Flyout {
 
             Repeater {
                 id: icons
-                model: popup.visible ? Logic.trayInFlyout(Tray.items) : []
+                model: popup.visible && popup.hidden !== "" ? popup.hidden.split("\n") : []
                 delegate: TrayIcon {
-                    required property var modelData
-                    item: modelData
+                    required property string modelData
+                    key: modelData
                     onTaskbar: false
                     focus: true
-                    onUsed: popup.close()
+                    onOpened: key => popup.openedFrom(key)
                     // the menu opens over the arrow, once this is away
                     onMenuWanted: key => popup.leaveFor(key)
                 }
@@ -68,6 +70,10 @@ Flyout {
         requestActivate()
     }
     function close() { visible = false }
+    function openedFrom(key) {
+        close()
+        opened(key, button)
+    }
     // closing takes the icons away, with what they were doing: not from there
     function leaveFor(key) {
         close()

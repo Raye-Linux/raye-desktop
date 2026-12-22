@@ -123,8 +123,12 @@ impl Icons {
         }
         // Only an icon with no place yet gets one for good: on a smaller
         // screen the others move aside and come back with the larger one.
+        // One that found its place taken keeps what it got instead.
         for (name, cell) in names.iter().zip(&placed) {
-            self.state.cells.entry(name.clone()).or_insert(*cell);
+            let kept = self.state.cells.entry(name.clone()).or_insert(*cell);
+            if inside(*kept, cols, rows) {
+                *kept = *cell;
+            }
         }
         if self.state.cells.len() > names.len() + KEPT {
             let here: HashSet<&String> = names.iter().collect();
@@ -368,6 +372,16 @@ mod tests {
         let mut again = dir.open();
         assert_eq!(again.state.options.icon_size, 48);
         assert_eq!(again.layout(&names(&["c.txt"]), 9, 9), [(3, 1)]);
+    }
+
+    #[test]
+    fn files_dropped_together_keep_the_places_they_got() {
+        let dir = Folder::new("together");
+        let mut icons = dir.open();
+        icons.ask(Question::Expect { names: names(&["a", "b", "c"]), at: (2, 2) });
+        let cells = icons.layout(&names(&["a", "b", "c"]), 6, 6);
+        assert_eq!(cells.iter().collect::<HashSet<_>>().len(), 3);
+        assert_eq!(icons.layout(&names(&["b", "c"]), 6, 6), cells[1..]);
     }
 
     #[test]

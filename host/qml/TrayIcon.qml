@@ -8,10 +8,12 @@ import org.raye.shell
 PanelButton {
     id: button
 
-    required property var item
+    required property string key
+    readonly property var item: Tray.items.find(i => i.key === key) || ({ key: key, title: "", tooltip: "", icon: "" })
     // the menu is to open: { key, button }
     signal menuWanted(string key, Item button)
-    signal used()
+    // opened: its menu may come as the answer
+    signal opened(string key, Item button)
 
     toolTipText: item.tooltip
     Accessible.name: item.title
@@ -22,7 +24,7 @@ PanelButton {
             menuWanted(item.key, button)
         } else {
             Tray.activate(item.key, button)
-            used()
+            opened(item.key, button)
         }
     }
 

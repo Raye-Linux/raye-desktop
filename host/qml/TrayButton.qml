@@ -13,6 +13,10 @@ Grid {
     property bool open: false
     signal arrowClicked()
     signal menuWanted(string key, Item button)
+    signal opened(string key, Item button)
+
+    // new only when a program comes or goes: a changed icon keeps its button
+    readonly property string onBar: Logic.trayOnBar(Tray.items).map(i => i.key).join("\n")
 
     readonly property alias arrow: arrow
 
@@ -20,12 +24,13 @@ Grid {
     visible: Tray.items.length > 0
 
     Repeater {
-        model: Logic.trayOnBar(Tray.items)
+        model: tray.onBar === "" ? [] : tray.onBar.split("\n")
         delegate: TrayIcon {
-            required property var modelData
-            item: modelData
+            required property string modelData
+            key: modelData
             width: ShellTokens.barVertical ? ShellTokens.buttonSize : 32
             onMenuWanted: (key, button) => tray.menuWanted(key, button)
+            onOpened: (key, button) => tray.opened(key, button)
         }
     }
 

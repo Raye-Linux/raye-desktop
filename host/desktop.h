@@ -34,11 +34,14 @@ public:
     // the cell of every row of the model: a list of Qt.point(column, row)
     Q_INVOKABLE QVariantList layout(QAbstractItemModel *model, int columns, int rows);
     Q_INVOKABLE void move(QAbstractItemModel *model, const QVariantList &rowsMoved, int byColumns, int byRows, int columns, int rows);
-    // files about to be made or dropped at a cell
-    Q_INVOKABLE void expect(const QList<QUrl> &files, int column, int row);
-    Q_INVOKABLE void renaming(const QString &from, const QString &to);
+    // files about to be dropped at a cell; those of a name that is there
+    // already stay where they are
+    Q_INVOKABLE void expect(const QAbstractItemModel *model, const QList<QUrl> &files, int column, int row);
+    Q_INVOKABLE void renaming(const QAbstractItemModel *model, const QString &from, const QString &to);
     Q_INVOKABLE void sort();
     Q_INVOKABLE int next(const QVariantList &cells, int from, int x, int y) const;
+    // the row of a file, -1 when it is gone
+    Q_INVOKABLE static int rowOf(const QAbstractItemModel *model, const QString &name);
     Q_INVOKABLE static QString fileName(const QAbstractItemModel *model, int row);
 
     // a folder or a program

@@ -10,6 +10,7 @@
 #include <QJsonArray>
 #include <QObject>
 #include <QPoint>
+#include <QJSEngine>
 #include <QQuickItem>
 #include <QVariantList>
 #include <qqmlregistration.h>
@@ -26,7 +27,8 @@ class Tray : public QObject
     Q_PROPERTY(QVariantList items READ items NOTIFY itemsChanged)
 
 public:
-    explicit Tray(QObject *parent = nullptr);
+    // never destroyed: the tray's thread calls it until the program ends
+    static Tray *create(QQmlEngine *, QJSEngine *);
 
     QVariantList items() const { return m_items; }
 
@@ -47,6 +49,7 @@ Q_SIGNALS:
     void menuReady(const QString &key, int parent, const QVariantList &rows);
 
 private:
+    Tray();
     enum What : uint32_t { Activate, Secondary, Scroll, Menu, Click };
     void ask(What what, const QString &key, int a = 0, int b = 0, const QString &token = {}) const;
     void refresh();

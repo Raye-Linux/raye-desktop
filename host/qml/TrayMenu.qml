@@ -11,37 +11,43 @@ Item {
     property Item button: null
     // the submenus on the way here: { id, text }
     property var path: []
+    property int wanted: -1 // the submenu asked for, -1 for none
     // The next level opens in the other window: the one just closed still
     // has its focus loss on the way, which would close it again.
     property PanelMenu shown: one
     readonly property bool opened: one.opened || two.opened
 
     function ask(key, button) {
+        expect(key, button)
+        Tray.askMenu(key, 0)
+    }
+    // a program with no window of its own answers a click with its menu
+    function expect(key, button) {
         menu.key = key
         menu.button = button
         path = []
-        Tray.askMenu(key, 0)
+        wanted = 0
     }
 
     function enter(row) {
         path = path.concat([row])
-        Tray.askMenu(key, row.id)
+        wanted = row.id
+        Tray.askMenu(key, wanted)
     }
     function back() {
         path = path.slice(0, -1)
-        Tray.askMenu(key, path.length > 0 ? path[path.length - 1].id : 0)
+        wanted = path.length > 0 ? path[path.length - 1].id : 0
+        Tray.askMenu(key, wanted)
     }
 
     Connections {
         target: Tray
         function onMenuReady(key, parent, rows) {
-            // a program with no window of its own answers a click with its menu
-            if (key !== menu.key) {
-                menu.key = key
-                menu.path = []
-            }
-            if (menu.button && rows.length > 0)
-                menu.fill(rows)
+            // a slow program's menu must not open over another's
+            if (key !== menu.key || parent !== menu.wanted || !menu.button || rows.length === 0)
+                return
+            menu.wanted = -1
+            menu.fill(rows)
         }
     }
 

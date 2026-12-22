@@ -121,9 +121,11 @@ Item {
     TrayPopup {
         id: tray
         onMenuWanted: (key, button) => desktopShell.showTrayMenu(key, button)
+        onOpened: (key, button) => desktopShell.expectTrayMenu(key, button)
     }
     TrayMenu { id: trayMenu }
     function showTrayMenu(key, button) { trayMenu.ask(key, button) }
+    function expectTrayMenu(key, button) { trayMenu.expect(key, button) }
     OsdPopup {
         id: osd
         system: desktopShell.system

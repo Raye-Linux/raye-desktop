@@ -24,10 +24,15 @@ QJsonDocument take(char *text)
 }
 }
 
-Tray::Tray(QObject *parent)
-    : QObject(parent)
+Tray *Tray::create(QQmlEngine *, QJSEngine *)
 {
-    // this object lives as long as the program: the tray's thread calls it
+    static Tray *tray = new Tray;
+    QJSEngine::setObjectOwnership(tray, QJSEngine::CppOwnership);
+    return tray;
+}
+
+Tray::Tray()
+{
     m_tray = raye_tray_open(
         [](void *context) {
             auto *self = static_cast<Tray *>(context);

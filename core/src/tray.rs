@@ -302,7 +302,9 @@ impl Worker {
                     self.call(name, path, ITEM, "ProvideXdgActivationToken", &token).await;
                 }
                 // some programs only have a menu
-                if self.call(name, path, ITEM, "Activate", &(x, y)).await.is_none() {
+                // (one that is only slow to answer is not one of them)
+                let answer = self.bus().call_method(Some(name), path, Some(ITEM), "Activate", &(x, y)).await;
+                if matches!(answer, Err(zbus::Error::MethodError(..))) {
                     self.show_menu(key, 0).await;
                 }
             }
@@ -330,9 +332,9 @@ impl Worker {
     async fn show_menu(&self, key: String, parent: i32) {
         let Some(menu) = self.menu_of(&key) else { return };
         let (name, _) = split(&key);
-        // many programs fill their menu now
+        // many programs fill their menu now; a submenu is asked for when opened
         self.call(name, &menu, MENU, "AboutToShow", &(parent,)).await;
-        let Some(answer) = self.call(name, &menu, MENU, "GetLayout", &(parent, -1i32, Vec::<String>::new())).await else { return };
+        let Some(answer) = self.call(name, &menu, MENU, "GetLayout", &(parent, 1i32, Vec::<String>::new())).await else { return };
         let body = answer.body();
         // (revision, layout)
         let Ok(answer) = body.deserialize::<zbus::zvariant::Structure>() else { return };

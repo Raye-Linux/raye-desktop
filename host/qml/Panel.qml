@@ -181,6 +181,7 @@ Window {
                 open: panel.shell.trayOpen
                 onArrowClicked: panel.shell.toggle("tray", panel)
                 onMenuWanted: (key, button) => panel.shell.showTrayMenu(key, button)
+                onOpened: (key, button) => panel.shell.expectTrayMenu(key, button)
                 Component.onCompleted: panel.trayArrow = arrow
             }
 
