@@ -91,4 +91,10 @@ TestCase {
         compare(left.x, 48)
         compare(left.width, 1232)
     }
+
+    function test_centredStart() {
+        compare(Logic.centredStart(1280, 560, 190, 8), 360) // in the middle
+        compare(Logic.centredStart(1024, 700, 190, 8), 126) // 162 would run into the clock
+        compare(Logic.centredStart(1024, 900, 190, 8), 8)
+    }
 }

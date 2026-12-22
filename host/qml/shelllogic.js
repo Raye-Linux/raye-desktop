@@ -174,3 +174,9 @@ function freeArea(width, height, edge, thickness) {
                    width - (edge === "left" || edge === "right" ? thickness : 0),
                    height - (edge === "top" || edge === "bottom" ? thickness : 0))
 }
+
+// Where a row this wide starts in the middle of the bar: moved to the left
+// when its end would run into the clock's part, never past the margin.
+function centredStart(barWidth, rowWidth, endWidth, margin) {
+    return Math.max(margin, Math.round(Math.min((barWidth - rowWidth) / 2, barWidth - endWidth - margin - rowWidth)))
+}

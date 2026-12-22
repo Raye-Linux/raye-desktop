@@ -139,7 +139,7 @@ Window {
             // one column on a side, else one row (never both set, so no step between)
             columns: panel.vertical ? 1 : 100
             x: panel.vertical ? 0
-             : panel.centred ? Math.max(ShellTokens.edgeMargin, Math.round((panel.width - panel.groupWidth) / 2))
+             : panel.centred ? Logic.centredStart(panel.width, panel.groupWidth, panel.rightWidth, ShellTokens.edgeMargin)
                              : (ShellSettings.windows10 ? 0 : ShellTokens.edgeMargin)
             y: panel.vertical && !ShellSettings.windows10 ? ShellTokens.edgeMargin : 0
             Behavior on x { NumberAnimation { duration: ShellTokens.durationNormal; easing: Motion.pointToPoint } }
@@ -186,8 +186,9 @@ Window {
                 height: panel.vertical ? Math.max(ShellTokens.buttonPitch, bar.height - panel.rightHeight - group.y
                                                   - (startRow.item ? startRow.item.height : 0) - ShellTokens.edgeMargin)
                                        : bar.height
+                // the room there is, wherever the row is in it now
                 width: panel.vertical ? bar.width
-                                      : Math.max(ShellTokens.buttonPitch, panel.width - panel.rightWidth - group.x
+                                      : Math.max(ShellTokens.buttonPitch, panel.width - panel.rightWidth - ShellTokens.edgeMargin
                                                  - (startRow.item ? startRow.item.width : 0) - ShellTokens.edgeMargin)
                 source: Views.url("org.raye.taskbar", "TaskBar.qml")
                 // no taskbar without it: Plasma's shell is better than half of one
