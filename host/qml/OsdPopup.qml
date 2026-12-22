@@ -44,7 +44,7 @@ Window {
     // item's window, which never shows, before showing this one
     transientParent: null
 
-    LayerShell.Window.scope: "raye-osd"
+    LayerShell.Window.scope: "on-screen-display"
     // above everything, fullscreen games included
     LayerShell.Window.layer: LayerShell.Window.LayerOverlay
     // one edge only: the compositor centres it along the bar, and with no

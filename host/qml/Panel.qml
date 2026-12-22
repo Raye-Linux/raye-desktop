@@ -45,7 +45,8 @@ Window {
     flags: Qt.FramelessWindowHint
     visible: true
 
-    LayerShell.Window.scope: "raye-panel"
+    // the name the window manager knows a taskbar by: Win+D leaves it
+    LayerShell.Window.scope: "dock"
     // layer-shell-qt places the surface on the screen under the window's
     // position: `screen` alone (and LayerShell.Window.screen, which takes a
     // QScreen, not QML's screen info) left every taskbar on the first screen
