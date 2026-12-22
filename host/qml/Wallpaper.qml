@@ -11,6 +11,9 @@ Window {
     id: wall
 
     property int screenIndex: 0
+    readonly property Item icons: iconsLoader.item
+    // a right-click where there are no icons to answer it
+    signal menuWanted(real x, real y)
     readonly property size pixels: Qt.size(width * Screen.devicePixelRatio, height * Screen.devicePixelRatio)
     // the picture or colour picked for the Plasma desktop, else Raye's own
     readonly property var picked: Views.background(screenIndex, pixels, Views.backgroundRevision)
@@ -33,7 +36,7 @@ Window {
     // under the taskbar too
     LayerShell.Window.exclusionZone: -1
     // a click on the desktop gives its icons the keys
-    LayerShell.Window.keyboardInteractivity: icons.active ? LayerShell.Window.KeyboardInteractivityOnDemand
+    LayerShell.Window.keyboardInteractivity: iconsLoader.active ? LayerShell.Window.KeyboardInteractivityOnDemand
                                                        : LayerShell.Window.KeyboardInteractivityNone
 
     // a slideshow: the step comes from the time, so every screen shows the
@@ -67,9 +70,16 @@ Window {
               : wall.picked.source !== undefined ? wall.picked.source : Views.wallpaper(wall.pixels)
     }
 
+    MouseArea {
+        anchors.fill: parent
+        enabled: !iconsLoader.active
+        acceptedButtons: Qt.RightButton
+        onPressed: event => wall.menuWanted(event.x, event.y)
+    }
+
     // on the first screen
     Loader {
-        id: icons
+        id: iconsLoader
         readonly property rect free: Logic.freeArea(wall.width, wall.height, ShellTokens.barEdge,
                                                     ShellSettings.autoHide ? 0 : ShellTokens.taskbarHeight)
         active: wall.screenIndex === 0

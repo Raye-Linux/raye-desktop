@@ -15,8 +15,10 @@ Window {
     signal outsideClicked()
     property Item content: null
 
-    width: screen ? screen.width : 1280
-    height: screen ? screen.height : 800
+    // for the start: the window manager gives it the free part of its screen,
+    // and a size bound to the screen would come back over that one
+    width: 1280
+    height: 800
     color: "transparent"
     flags: Qt.FramelessWindowHint
     visible: false

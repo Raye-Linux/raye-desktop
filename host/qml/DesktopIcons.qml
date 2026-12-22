@@ -446,7 +446,8 @@ FocusScope {
 
     property var menu: null
     property bool menuSought: false
-    function openMenu(x, y) {
+    // from: the item x and y are in, on whichever screen
+    function openMenu(x, y, from = view) {
         if (!menuSought) {
             menuSought = true
             const made = Qt.createComponent("org.raye.shell", "DesktopMenu")
@@ -459,7 +460,7 @@ FocusScope {
             return
         }
         actions.sync()
-        menu.openAt(view, x, y)
+        menu.openAt(from, x, y)
     }
 
     // what DesktopMenu shows and does

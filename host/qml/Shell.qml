@@ -69,12 +69,18 @@ Item {
         }
     }
     Instantiator {
+        id: walls
         model: desktopShell.screens
         delegate: Wallpaper {
             required property var modelData
             required property int index
             screen: modelData
             screenIndex: index
+            onMenuWanted: (x, y) => {
+                const first = walls.objectAt(0)
+                if (first && first.icons)
+                    first.icons.openMenu(x, y, contentItem)
+            }
         }
     }
 
@@ -232,6 +238,8 @@ Item {
         system: desktopShell.system
     }
 
+    // the taskbar the open popup belongs to
+    property var flyoutPanel: null
     function toggle(what, panel) {
         panel = panel || activePanel()
         const popups = { start: start, search: start, quick: quick, centre: centre, tray: tray }
@@ -242,6 +250,7 @@ Item {
             if (other !== popup)
                 other.close()
         }
+        flyoutPanel = panel
         if (panel)
             popup.screen = panel.screen
         if (popup === start)

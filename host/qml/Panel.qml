@@ -20,7 +20,9 @@ Window {
     // Automatically hide: the surface shrinks to a strip that still gets the
     // pointer, and grows back when it comes (or a flyout opens)
     property bool pointerOn: false
-    readonly property bool popupOpen: !!shell && (keys > 0 || shell.menuOpen || shell.startOpen || shell.quickOpen || shell.centreOpen || shell.trayOpen)
+    readonly property bool popupOpen: !!shell && (keys > 0 || shell.menuOpen || (openedHere && (shell.startOpen || shell.quickOpen || shell.centreOpen || shell.trayOpen)))
+    // Start and the others open from one taskbar at a time
+    readonly property bool openedHere: !!shell && shell.flyoutPanel === panel
     readonly property bool hidden: Logic.barHidden(ShellSettings.autoHide, pointerOn, popupOpen)
     // read as panel.<name> by the bar's rows: they belong to the window, not
     // to the inner bar item
@@ -167,7 +169,7 @@ Window {
                 Binding {
                     target: startRow.item
                     property: "expanded"
-                    value: panel.shell.startOpen
+                    value: panel.openedHere && panel.shell.startOpen
                     when: startRow.item !== null
                 }
                 // Start or Search shows as the one that is open
@@ -214,7 +216,7 @@ Window {
             spacing: 2
 
             TrayButton {
-                open: panel.shell.trayOpen
+                open: panel.openedHere && panel.shell.trayOpen
                 drives: panel.shell.drives
                 drivesOpen: panel.shell.drivesOpen
                 onDrivesClicked: button => panel.shell.openDrives(button)
@@ -234,7 +236,7 @@ Window {
                 Binding {
                     target: pill.item
                     property: "selected"
-                    value: panel.shell.quickOpen
+                    value: panel.openedHere && panel.shell.quickOpen
                     when: pill.item !== null
                 }
             }
