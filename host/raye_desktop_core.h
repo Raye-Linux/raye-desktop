@@ -22,5 +22,9 @@ RayeTray *raye_tray_open(void (*changed)(void *), void *context);
 char *raye_tray_items(const RayeTray *tray);
 char *raye_tray_menu(const RayeTray *tray);
 void raye_tray_ask(const RayeTray *tray, uint32_t what, const char *key, int32_t a, int32_t b, const char *token);
+struct RayeIcons;
+RayeIcons *raye_icons_open(const char *file, const char *plasma);
+char *raye_icons_ask(RayeIcons *icons, const char *question);
+uint32_t raye_icons_next(const char *cells, uint32_t from, int32_t x, int32_t y);
 void raye_core_free(char *text);
 }

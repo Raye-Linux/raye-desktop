@@ -52,4 +52,40 @@ TestCase {
         compare(Logic.trayInFlyout(items).map(i => i.key), ["a"])
         compare(Logic.trayOnBar([]).length, 0)
     }
+
+    function test_iconsUnderThePointerAndInARectangle() {
+        const cell = Logic.iconCell(64)
+        const cells = [Qt.point(0, 0), Qt.point(0, 1), Qt.point(2, 1)]
+        compare(Logic.iconAt(cells, 5, 5, cell), 0)
+        compare(Logic.iconAt(cells, 2 * cell.width + 5, cell.height + 5, cell), 2)
+        compare(Logic.iconAt(cells, cell.width + 5, 5, cell), -1)
+        compare(Logic.iconsIn(cells, Qt.rect(0, 0, 20, 2 * cell.height), cell), [0, 1])
+        // only the margin between two icons
+        compare(Logic.iconsIn(cells, Qt.rect(20, cell.height - 4, 10, 8), cell), [])
+        const at = Logic.cellAt(-5, 9999, cell, 10, 6)
+        compare(at.x, 0)
+        compare(at.y, 5)
+    }
+
+    function test_iconSizes() {
+        compare(Logic.nextIconSize(64, 120), 96)
+        compare(Logic.nextIconSize(64, -120), 48)
+        compare(Logic.nextIconSize(256, 120), 256)
+        compare(Logic.nextIconSize(22, -120), 22)
+    }
+
+    function test_renameSelectsTheNameWithoutItsExtension() {
+        compare(Logic.stemLength("note.txt"), 4)
+        compare(Logic.stemLength(".hidden"), 7)
+        compare(Logic.stemLength("Folder"), 6)
+    }
+
+    function test_iconsStayClearOfTheTaskbar() {
+        const bottom = Logic.freeArea(1280, 800, "bottom", 48)
+        compare(bottom.height, 752)
+        compare(bottom.y, 0)
+        const left = Logic.freeArea(1280, 800, "left", 48)
+        compare(left.x, 48)
+        compare(left.width, 1232)
+    }
 }

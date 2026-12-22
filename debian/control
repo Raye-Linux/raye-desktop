@@ -28,7 +28,9 @@ Package: raye-desktop-preview
 Architecture: any
 Depends: raye-shell,
          kwin-wayland,
+         plasma-desktop (>= 4:6.6),
          plasma-workspace (>= 4:6.6),
+         qml6-module-org-kde-draganddrop,
          qml6-module-org-kde-layershell,
          ${misc:Depends},
          ${shlibs:Depends}

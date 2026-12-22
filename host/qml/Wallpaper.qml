@@ -1,8 +1,11 @@
-// The picture behind the windows, one per screen, on the background layer.
+// The picture behind the windows, one per screen, on the background layer,
+// and the icons on the first one.
 import QtQuick
 import QtQuick.Window
 import org.kde.layershell as LayerShell
 import org.raye.desktop
+import org.raye.shell
+import "shelllogic.js" as Logic
 
 Window {
     id: wall
@@ -29,7 +32,9 @@ Window {
                                | LayerShell.Window.AnchorLeft | LayerShell.Window.AnchorRight
     // under the taskbar too
     LayerShell.Window.exclusionZone: -1
-    LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityNone
+    // a click on the desktop gives its icons the keys
+    LayerShell.Window.keyboardInteractivity: icons.active ? LayerShell.Window.KeyboardInteractivityOnDemand
+                                                       : LayerShell.Window.KeyboardInteractivityNone
 
     Image {
         anchors.fill: parent
@@ -39,5 +44,20 @@ Window {
         visible: wall.picked.color === undefined
         sourceSize: wall.pixels
         source: wall.picked.source !== undefined ? wall.picked.source : Views.wallpaper(wall.pixels)
+    }
+
+    // on the first screen
+    Loader {
+        id: icons
+        readonly property rect free: Logic.freeArea(wall.width, wall.height, ShellTokens.barEdge,
+                                                    ShellSettings.autoHide ? 0 : ShellTokens.taskbarHeight)
+        active: wall.screenIndex === 0
+        asynchronous: true
+        focus: true
+        x: free.x
+        y: free.y
+        width: free.width
+        height: free.height
+        source: "DesktopIcons.qml"
     }
 }

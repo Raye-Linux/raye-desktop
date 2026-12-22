@@ -4,11 +4,13 @@
 //! Rows and questions travel as JSON, a few hundred bytes when a window
 //! changes and nothing in between.
 
+pub mod icons;
 pub mod link;
 pub mod model;
 pub mod tray;
 pub mod tray_model;
 
+use icons::Icons;
 use link::{Action, Link};
 use model::Query;
 use tray::{Ask, Tray};
@@ -183,6 +185,41 @@ pub unsafe extern "C" fn raye_tray_ask(tray: *const Tray, what: u32, key: *const
         4 => Ask::Click { key, row: a },
         _ => return,
     });
+}
+
+/// The desktop's icons: `file` is ours, `plasma` the one read the first time.
+///
+/// # Safety
+/// Both are NUL-terminated strings.
+#[no_mangle]
+pub unsafe extern "C" fn raye_icons_open(file: *const c_char, plasma: *const c_char) -> *mut Icons {
+    Box::into_raw(Box::new(Icons::open(read(file).as_ref(), read(plasma).as_ref())))
+}
+
+/// `null` for a question that cannot be read.
+///
+/// # Safety
+/// `icons` comes from `raye_icons_open` and is used from one thread.
+#[no_mangle]
+pub unsafe extern "C" fn raye_icons_ask(icons: *mut Icons, question: *const c_char) -> *mut c_char {
+    let Some(icons) = icons.as_mut() else { return give(&()) };
+    match serde_json::from_str(read(question)) {
+        Ok(question) => give(&icons.ask(question)),
+        Err(e) => {
+            eprintln!("raye-desktop: a question about icons the core cannot read: {e}");
+            give(&())
+        }
+    }
+}
+
+/// The icon an arrow key goes to; `cells` is what a layout answered.
+///
+/// # Safety
+/// `cells` is a NUL-terminated string.
+#[no_mangle]
+pub unsafe extern "C" fn raye_icons_next(cells: *const c_char, from: u32, x: i32, y: i32) -> u32 {
+    let cells: Vec<icons::Cell> = serde_json::from_str(read(cells)).unwrap_or_default();
+    icons::next(&cells, from as usize, (x, y)) as u32
 }
 
 /// # Safety

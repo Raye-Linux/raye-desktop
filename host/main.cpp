@@ -21,7 +21,7 @@
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
 #include <QDBusReply>
-#include <QGuiApplication>
+#include <QApplication>
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
 #include <QTimer>
@@ -63,7 +63,7 @@ void endSplash()
 }
 
 // what starting up, popups and menus leave behind goes back to the system
-void trimHeap(QGuiApplication &app)
+void trimHeap(QCoreApplication &app)
 {
     auto *timer = new QTimer(&app);
     QObject::connect(timer, &QTimer::timeout, timer, [timer] {
@@ -81,7 +81,8 @@ int main(int argc, char **argv)
     // Qt pins its Wayland windows to 0,0; KWin places the taskbar's previews
     // where this shell says
     qputenv("QT_WAYLAND_DISABLE_FIXED_POSITIONS", "1");
-    QGuiApplication app(argc, argv);
+    // with widgets: the menus, "New" and Properties of the desktop's files
+    QApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("raye-desktop-shell"));
     // KWin reads the interfaces it may use from this entry
     app.setDesktopFileName(QStringLiteral("org.raye.desktopshell"));

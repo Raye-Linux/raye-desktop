@@ -11,6 +11,9 @@ Comment:
   Kirigami - LGPL-2.0-or-later
   LayerShellQt, and libnotificationmanager from Plasma Workspace -
   LGPL-2.1-only or LGPL-3.0-only or later versions accepted by KDE e.V.
+  Folder View's module from Plasma Desktop, which lists the desktop's files
+  through KIO - GPL-2.0-or-later and LGPL
+  KDeclarative's drag and drop module - LGPL-2.0-or-later
   Plasma's libraries and volume module (plasma-pa) - GPL-2.0-or-later and LGPL
  Programs of KDE the session runs: KWin, the window manager, and the services
  of Plasma Workspace - GPL-2.0-or-later and LGPL.

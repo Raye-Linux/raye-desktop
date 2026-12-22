@@ -116,3 +116,56 @@ function trayOnBar(items) {
 function trayInFlyout(items) {
     return items.filter(i => !i.attention)
 }
+
+// --- the desktop's icons ---------------------------------------------------
+
+// the sizes the desktop's menu names, and every step of Ctrl and the wheel
+var ICON_SIZES = { small: 32, medium: 48, large: 96 }
+var ICON_STEPS = [22, 32, 48, 64, 96, 128, 256]
+
+function nextIconSize(size, delta) {
+    if (delta > 0)
+        return ICON_STEPS.find(s => s > size) || size
+    return ICON_STEPS.slice().reverse().find(s => s < size) || size
+}
+
+// room for the picture and two lines of name
+function iconCell(iconSize) {
+    return Qt.size(Math.max(84, iconSize + 32), iconSize + 52)
+}
+
+function cellAt(x, y, cell, columns, rows) {
+    return Qt.point(Math.max(0, Math.min(columns - 1, Math.floor(x / cell.width))),
+                    Math.max(0, Math.min(rows - 1, Math.floor(y / cell.height))))
+}
+
+// the icon under a point, -1 for none
+function iconAt(cells, x, y, cell) {
+    const column = Math.floor(x / cell.width), row = Math.floor(y / cell.height)
+    return cells.findIndex(c => c.x === column && c.y === row)
+}
+
+// the icons a rectangle touches, their margin aside
+function iconsIn(cells, rect, cell) {
+    const edge = 8, out = []
+    cells.forEach((c, i) => {
+        const x = c.x * cell.width, y = c.y * cell.height
+        if (rect.x < x + cell.width - edge && rect.x + rect.width > x + edge
+                && rect.y < y + cell.height - edge && rect.y + rect.height > y + edge)
+            out.push(i)
+    })
+    return out
+}
+
+// how much of a file's name comes before its extension
+function stemLength(name) {
+    const dot = name.lastIndexOf(".")
+    return dot > 0 ? dot : name.length
+}
+
+// the part of a screen the taskbar leaves free
+function freeArea(width, height, edge, thickness) {
+    return Qt.rect(edge === "left" ? thickness : 0, edge === "top" ? thickness : 0,
+                   width - (edge === "left" || edge === "right" ? thickness : 0),
+                   height - (edge === "top" || edge === "bottom" ? thickness : 0))
+}

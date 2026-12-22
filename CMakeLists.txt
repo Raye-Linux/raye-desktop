@@ -18,7 +18,7 @@ include(KDEInstallDirs6)
 include(KDECMakeSettings)
 include(KDECompilerSettings NO_POLICY_SCOPE)
 
-find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Core Gui Qml Quick DBus Test)
+find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Core Gui Widgets Qml Quick DBus Test)
 find_package(KF6 ${KF6_MIN_VERSION} REQUIRED COMPONENTS Config CoreAddons I18n Service WindowSystem)
 find_package(LibNotificationManager ${PLASMA_MIN_VERSION} REQUIRED)
 
@@ -29,7 +29,7 @@ set(CARGO_FLAGS "" CACHE STRING "more words for cargo, --frozen in the package b
 add_custom_command(OUTPUT ${CORE_LIB}
     COMMAND cargo build --release --manifest-path ${CORE_DIR}/Cargo.toml --target-dir ${CORE_TARGET_DIR} ${CARGO_FLAGS}
     DEPENDS ${CORE_DIR}/Cargo.toml ${CORE_DIR}/src/lib.rs ${CORE_DIR}/src/link.rs ${CORE_DIR}/src/model.rs
-        ${CORE_DIR}/src/tray.rs ${CORE_DIR}/src/tray_model.rs
+        ${CORE_DIR}/src/icons.rs ${CORE_DIR}/src/tray.rs ${CORE_DIR}/src/tray_model.rs
     USES_TERMINAL VERBATIM)
 add_custom_target(core_build DEPENDS ${CORE_LIB})
 add_library(core STATIC IMPORTED)
@@ -38,7 +38,8 @@ add_dependencies(core core_build)
 
 set(QT_QML_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/qml")
 set(_qml Shell.qml Panel.qml Wallpaper.qml Flyout.qml TaskController.qml StartPopup.qml
-    QuickPopup.qml CentrePopup.qml OsdPopup.qml TrayButton.qml TrayIcon.qml TrayPopup.qml TrayMenu.qml shelllogic.js)
+    QuickPopup.qml CentrePopup.qml OsdPopup.qml TrayButton.qml TrayIcon.qml TrayPopup.qml TrayMenu.qml
+    DesktopIcons.qml DesktopIcon.qml shelllogic.js)
 set(_qml_files "")
 foreach(_file IN LISTS _qml)
     set_source_files_properties(host/qml/${_file} PROPERTIES QT_RESOURCE_ALIAS ${_file})
@@ -52,11 +53,11 @@ qt_add_qml_module(raye-desktop-shell
     VERSION 1.0
     RESOURCE_PREFIX /qt/qml
     DEPENDENCIES QtQuick
-    SOURCES host/appinfo.cpp host/appinfo.h host/core.cpp host/core.h host/raye_desktop_core.h
+    SOURCES host/appinfo.cpp host/appinfo.h host/core.cpp host/core.h host/desktop.cpp host/desktop.h host/raye_desktop_core.h
         host/shellbus.cpp host/shellbus.h host/tasks.cpp host/tasks.h host/tray.cpp host/tray.h host/views.cpp host/views.h
     QML_FILES ${_qml_files})
 target_link_libraries(raye-desktop-shell PRIVATE core
-    Qt6::Gui Qt6::Qml Qt6::Quick Qt6::DBus
+    Qt6::Gui Qt6::Widgets Qt6::Qml Qt6::Quick Qt6::DBus
     KF6::ConfigCore KF6::CoreAddons KF6::I18n KF6::I18nQml KF6::Service KF6::WindowSystem
     PW::LibNotificationManager)
 install(TARGETS raye-desktop-shell ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
