@@ -216,6 +216,7 @@ Window {
             TrayButton {
                 open: panel.shell.trayOpen
                 drives: panel.shell.drives
+                drivesOpen: panel.shell.drivesOpen
                 onDrivesClicked: button => panel.shell.openDrives(button)
                 onArrowClicked: panel.shell.toggle("tray", panel)
                 onMenuWanted: (key, button) => panel.shell.showTrayMenu(key, button)

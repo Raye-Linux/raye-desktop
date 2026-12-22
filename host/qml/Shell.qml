@@ -131,7 +131,8 @@ Item {
     // --- the menus of the right button: on Start, on the bar's free space ------
 
     readonly property bool menuOpen: (quickLinks.item && quickLinks.item.opened) || (barMenu.item && barMenu.item.opened)
-                                    || (drivesMenu.item && drivesMenu.item.opened) || false
+                                    || drivesOpen || false
+    readonly property bool drivesOpen: drivesMenu.item !== null && drivesMenu.item.opened
     Loader {
         id: quickLinks
         active: false

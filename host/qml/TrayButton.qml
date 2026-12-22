@@ -12,6 +12,8 @@ Grid {
 
     property bool open: false
     property QtObject drives: null
+    property bool drivesOpen: false
+    readonly property bool hasDrives: drives !== null && drives.hasDevices
     signal arrowClicked()
     signal drivesClicked(Item button)
     signal menuWanted(string key, Item button)
@@ -23,7 +25,7 @@ Grid {
     readonly property alias arrow: arrow
 
     columns: ShellTokens.barVertical ? 1 : 100
-    visible: Tray.items.length > 0 || drivesButton.visible
+    visible: Tray.items.length > 0 || hasDrives
 
     Repeater {
         model: tray.onBar === "" ? [] : tray.onBar.split("\n")
@@ -41,9 +43,10 @@ Grid {
         id: drivesButton
         width: ShellTokens.barVertical ? ShellTokens.buttonSize : 32
         height: ShellTokens.barVertical ? 32 : ShellTokens.buttonSize
-        visible: !!tray.drives && tray.drives.hasDevices
-        toolTipText: i18nd("raye_shell_devices", "Safely Remove Hardware and Eject Media")
-        Accessible.name: toolTipText
+        visible: tray.hasDrives
+        selected: tray.drivesOpen
+        toolTipText: tray.drivesOpen ? "" : Accessible.name
+        Accessible.name: i18nd("raye_shell_devices", "Safely Remove Hardware and Eject Media")
         onClicked: tray.drivesClicked(drivesButton)
         TapHandler {
             acceptedButtons: Qt.RightButton
