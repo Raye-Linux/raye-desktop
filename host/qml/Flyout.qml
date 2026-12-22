@@ -27,12 +27,14 @@ Window {
     // item's window, which never shows, before showing this one
     transientParent: null
 
-    // closed for a minute: its drawing memory goes, up to 40 MiB each
+    // closed for a minute: its drawing memory goes, up to 40 MiB each,
+    // unless it must always open at once
+    property bool alwaysReady: false
     property bool ready: false
     onVisibleChanged: if (visible) { ready = true; Views.keepReady(flyout, true) }
     Timer {
         interval: 60000
-        running: flyout.ready && !flyout.visible
+        running: flyout.ready && !flyout.visible && !flyout.alwaysReady
         onTriggered: { flyout.ready = false; Views.keepReady(flyout, false) }
     }
 

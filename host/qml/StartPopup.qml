@@ -9,6 +9,7 @@ Flyout {
     id: popup
 
     layerName: "raye-start"
+    alwaysReady: true
     title: i18nd("raye_shell_start", "Start")
     content: frame.item
     readonly property bool open: visible && !!frame.item && (frame.item.shown || frame.item.presenting)
