@@ -1,0 +1,45 @@
+# What Raye Desktop (the raye-desktop repository) uses of raye-shell: it draws
+# these views itself, in place of Plasma, and is installed as its own package.
+#
+#   give FILE NAMES     properties, signals and functions it uses there
+#   ask FOLDER NAMES    what the views there ask of the controller it gives them
+#                       (name? : used when the controller has it)
+#
+# A name removed or renamed, or a new one asked for, breaks a Raye Desktop that
+# is already installed. Then raise the number here and in debian/control
+# (Provides: raye-shell-api-N): the old Raye Desktop is held back instead.
+# A new name to give needs no new number. tests/desktop_api.py checks this.
+interface 1
+
+give lib/src/activeoutput.h geometry
+give lib/src/blurbehind.h item active
+give lib/src/globalshortcut.h name text sequence activated
+give lib/src/launcher.h endProcess invokeShortcut launch openSettings openUrl parentPid
+give lib/src/motion.h pointToPoint
+give lib/src/shellsettings.h alignment autoHide badges clockShowDate clockShowSeconds clockUse24h endTask focusUntil multiDisplayApps taskbarPinned windows10
+give lib/qml/ShellTokens.qml accent barEdge barVertical buttonPitch buttonSize caption durationFast durationNormal edgeMargin flyoutGap radiusButton taskbar taskbarDark taskbarHeight taskbarText textOnAccent windows7
+give lib/qml/AcrylicSurface.qml
+give lib/qml/BarBackground.qml edge frosted
+give lib/qml/DesktopMenu.qml
+give lib/qml/PanelButton.qml
+give lib/qml/PanelMenu.qml
+give lib/qml/RayeMenuItem.qml
+give lib/qml/RayeMenuSeparator.qml
+
+give plasmoids/org.raye.start/contents/ui/StartRow.qml startButton startClicked searchClicked taskViewClicked quickLinksRequested quickLinksOpen expanded mode
+give plasmoids/org.raye.start/contents/ui/StartFrame.qml backend shown presenting mode requestClose closed reset prepare
+give plasmoids/org.raye.start/contents/ui/Backend.qml applet done appsWanted categoriesWanted sessions power
+give plasmoids/org.raye.start/contents/ui/QuickLinkMenu.qml actions opened open close
+give plasmoids/org.raye.taskbar/contents/ui/TaskBar.qml model controller groupedWithStart badgeCounts emptyMenuRequested escaped rowWidth labels takeFocus
+give plasmoids/org.raye.taskbar/contents/ui/AppAudio.qml revision streams normalVolume
+give plasmoids/org.raye.taskbar/contents/ui/taskbarlogic.js
+give plasmoids/org.raye.quicksettings/contents/ui/Backend.qml
+give plasmoids/org.raye.quicksettings/contents/ui/PanelFrame.qml outsideClicked panel
+give plasmoids/org.raye.quicksettings/contents/ui/QuickPanel.qml backend requestClose closed openSettings launch shown margin
+give plasmoids/org.raye.quicksettings/contents/ui/QuickPill.qml backend selected
+give plasmoids/org.raye.clock/contents/ui/Centre.qml model controller now doNotDisturb focusRemaining focusMinutes requestClose closed shown margin
+give plasmoids/org.raye.clock/contents/ui/ClockButton.qml now twentyFour showSeconds showDate longDate unreadCount
+give plasmoids/org.raye.clock/contents/ui/toasts/Toasts.qml screenGeometry panelTop centreOpen doNotDisturb window
+
+ask plasmoids/org.raye.taskbar/contents/ui activate activateWindow audioOf audioRevision closeWindow counts cycle desktopId endTask isPinned launch minimize move newInstance openUrls publishGeometry? revision setVolume taskAt toggleMute togglePin windowsOf
+ask plasmoids/org.raye.clock/contents/ui clearAll close invokeAction invokeDefault killJob openCalendar openClock requestAgenda startFocus stopFocus toggleDnd

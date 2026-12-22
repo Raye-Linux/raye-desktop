@@ -19,9 +19,9 @@ add_test(NAME shelllogic COMMAND ${QMLTESTRUNNER} -input ${CMAKE_CURRENT_SOURCE_
 
 add_test(NAME session COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/test_session.sh ${CMAKE_SOURCE_DIR}/data/raye-desktop-session)
 
-# with raye-shell on the building machine: its views and our controller agree
-set(RAYE_VIEWS /usr/share/plasma/plasmoids/org.raye.taskbar/contents/ui CACHE PATH "The taskbar views of raye-shell")
-if(EXISTS ${RAYE_VIEWS})
-    add_test(NAME controller COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/test_controller.py
-        ${CMAKE_SOURCE_DIR}/host/qml/TaskController.qml ${RAYE_VIEWS})
+# what we use of raye-shell is in the interface we depend on
+set(INSTALLED_API /usr/share/raye/shell/desktop-api)
+if(NOT EXISTS ${INSTALLED_API})
+    set(INSTALLED_API "")
 endif()
+add_test(NAME shellapi COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/test_shell_api.py ${CMAKE_SOURCE_DIR} ${INSTALLED_API})

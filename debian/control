@@ -18,6 +18,7 @@ Build-Depends: debhelper-compat (= 13),
                ninja-build,
                pkgconf,
                plasma-workspace-dev,
+               python3 <!nocheck>,
                qt6-base-dev,
                qml6-module-qttest <!nocheck>,
                qml6-module-qtquick <!nocheck>,
@@ -30,6 +31,7 @@ Rules-Requires-Root: no
 Package: raye-desktop-preview
 Architecture: any
 Depends: raye-shell (>= 1.1.0~),
+         raye-shell-api-1,
          kwin-wayland,
          plasma-desktop (>= 4:6.6),
          plasma-workspace (>= 4:6.6),
