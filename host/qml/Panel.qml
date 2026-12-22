@@ -62,6 +62,8 @@ Window {
     LayerShell.Window.keyboardInteractivity: keys === 1 ? LayerShell.Window.KeyboardInteractivityExclusive
                                            : keys === 2 ? LayerShell.Window.KeyboardInteractivityOnDemand
                                                         : LayerShell.Window.KeyboardInteractivityNone
+    // the window manager hears of it with the next picture: draw one
+    onKeysChanged: update()
     onActiveChanged: keys = active && keys > 0 ? 2 : 0
     function takeKeys() {
         if (!taskBar.item)
@@ -213,6 +215,8 @@ Window {
 
             TrayButton {
                 open: panel.shell.trayOpen
+                drives: panel.shell.drives
+                onDrivesClicked: button => panel.shell.openDrives(button)
                 onArrowClicked: panel.shell.toggle("tray", panel)
                 onMenuWanted: (key, button) => panel.shell.showTrayMenu(key, button)
                 onOpened: (key, button) => panel.shell.expectTrayMenu(key, button)

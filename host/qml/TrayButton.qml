@@ -11,7 +11,9 @@ Grid {
     id: tray
 
     property bool open: false
+    property QtObject drives: null
     signal arrowClicked()
+    signal drivesClicked(Item button)
     signal menuWanted(string key, Item button)
     signal opened(string key, Item button)
 
@@ -21,7 +23,7 @@ Grid {
     readonly property alias arrow: arrow
 
     columns: ShellTokens.barVertical ? 1 : 100
-    visible: Tray.items.length > 0
+    visible: Tray.items.length > 0 || drivesButton.visible
 
     Repeater {
         model: tray.onBar === "" ? [] : tray.onBar.split("\n")
@@ -31,6 +33,28 @@ Grid {
             width: ShellTokens.barVertical ? ShellTokens.buttonSize : 32
             onMenuWanted: (key, button) => tray.menuWanted(key, button)
             onOpened: (key, button) => tray.opened(key, button)
+        }
+    }
+
+    // the drives that can be taken out, as long as there is one
+    PanelButton {
+        id: drivesButton
+        width: ShellTokens.barVertical ? ShellTokens.buttonSize : 32
+        height: ShellTokens.barVertical ? 32 : ShellTokens.buttonSize
+        visible: !!tray.drives && tray.drives.hasDevices
+        toolTipText: i18nd("raye_shell_devices", "Safely Remove Hardware and Eject Media")
+        Accessible.name: toolTipText
+        onClicked: tray.drivesClicked(drivesButton)
+        TapHandler {
+            acceptedButtons: Qt.RightButton
+            onTapped: tray.drivesClicked(drivesButton)
+        }
+
+        Kirigami.Icon {
+            anchors.centerIn: parent
+            width: 16
+            height: 16
+            source: "drive-removable-media"
         }
     }
 

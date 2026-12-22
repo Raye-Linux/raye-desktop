@@ -130,7 +130,8 @@ Item {
 
     // --- the menus of the right button: on Start, on the bar's free space ------
 
-    readonly property bool menuOpen: (quickLinks.item && quickLinks.item.opened) || (barMenu.item && barMenu.item.opened) || false
+    readonly property bool menuOpen: (quickLinks.item && quickLinks.item.opened) || (barMenu.item && barMenu.item.opened)
+                                    || (drivesMenu.item && drivesMenu.item.opened) || false
     Loader {
         id: quickLinks
         active: false
@@ -182,6 +183,46 @@ Item {
         closeFlyouts()
         barMenu.active = true
         barMenu.item.open(item, x)
+    }
+
+    // --- what waits until the desktop is up: drives and the clipboard ----------
+
+    property QtObject drives: null
+    // the clipboard's history (Win+V), which also keeps what an app copied
+    // once that app is closed
+    property QtObject clipboard: null
+    Timer {
+        running: true
+        interval: 3000
+        onTriggered: {
+            desktopShell.drives = Devices.drives
+            const made = Qt.createComponent("org.kde.plasma.private.clipboard", "KlipperInterface")
+            if (made.status === Component.Ready)
+                desktopShell.clipboard = made.createObject(desktopShell)
+            else
+                console.warn("no clipboard history:", made.errorString())
+        }
+    }
+    Loader {
+        id: drivesMenu
+        active: false
+        sourceComponent: PanelMenu {}
+    }
+    Component { id: menuRow; RayeMenuItem {} }
+    Component { id: menuLine; RayeMenuSeparator {} }
+    function openDrives(button) {
+        closeFlyouts()
+        drivesMenu.active = true
+        const menu = drivesMenu.item
+        menu.clear()
+        for (const r of drives.rows) {
+            const row = r.kind === "separator" ? menuLine.createObject(null)
+                      : menuRow.createObject(null, { text: r.text, shortcutText: r.detail, "icon.name": r.kind === "eject" ? "media-eject" : "folder-open" })
+            if (r.kind !== "separator")
+                row.triggered.connect(() => r.kind === "eject" ? desktopShell.drives.eject(r.udi) : desktopShell.drives.open(r.udi))
+            menu.addItem(row)
+        }
+        menu.open(button)
     }
 
     OsdPopup {
