@@ -80,10 +80,11 @@ Item {
 
     // the taskbar on the screen in use
     function activePanel() {
-        const s = ActiveOutput.screen()
+        // its place, never the screen itself: QML would delete it later
+        const s = ActiveOutput.geometry()
         for (let i = 0; i < panels.count; ++i) {
             const p = panels.objectAt(i)
-            if (p && p.screen && s && p.screen.name === s.name)
+            if (p && p.screen && p.screen.virtualX === s.x && p.screen.virtualY === s.y)
                 return p
         }
         return panels.count > 0 ? panels.objectAt(0) : null
