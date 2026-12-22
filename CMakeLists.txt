@@ -54,6 +54,7 @@ qt_add_qml_module(raye-desktop-shell
     RESOURCE_PREFIX /qt/qml
     DEPENDENCIES QtQuick
     SOURCES host/appinfo.cpp host/appinfo.h host/core.cpp host/core.h host/desktop.cpp host/desktop.h host/raye_desktop_core.h
+        host/plasmascript.cpp host/plasmascript.h
         host/shellbus.cpp host/shellbus.h host/tasks.cpp host/tasks.h host/tray.cpp host/tray.h host/views.cpp host/views.h
     QML_FILES ${_qml_files})
 target_link_libraries(raye-desktop-shell PRIVATE core
@@ -69,6 +70,8 @@ install(FILES data/raye-desktop-shell.service data/raye-desktop-fallback.service
     DESTINATION ${KDE_INSTALL_SYSTEMDUSERUNITDIR})
 install(FILES data/plasma-plasmashell.service.d/raye-desktop.conf
     DESTINATION ${KDE_INSTALL_SYSTEMDUSERUNITDIR}/plasma-plasmashell.service.d)
+install(FILES data/raye-taskbar-sync.service.d/raye-desktop.conf
+    DESTINATION ${KDE_INSTALL_SYSTEMDUSERUNITDIR}/raye-taskbar-sync.service.d)
 
 if(BUILD_TESTING)
     add_test(NAME core COMMAND cargo test --release --manifest-path ${CORE_DIR}/Cargo.toml --target-dir ${CORE_TARGET_DIR} ${CARGO_FLAGS})

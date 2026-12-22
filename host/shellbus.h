@@ -1,6 +1,7 @@
 // What the rest of the session asks the shell for, over D-Bus:
 //   org.raye.Desktop       /Shell               Raye's own programs and keys
-//   org.kde.plasmashell    /PlasmaShell         Start, for programs written for Plasma
+//   org.kde.plasmashell    /PlasmaShell         Start, for programs written for Plasma,
+//                                               and the wallpaper from Settings
 //                          /org/kde/osdService  the volume and brightness displays,
 //                                               asked for by the media key and power services
 //
@@ -9,6 +10,7 @@
 #pragma once
 
 #include <QDBusConnection>
+#include <QDBusContext>
 #include <QObject>
 #include <qqmlregistration.h>
 
@@ -34,7 +36,7 @@ Q_SIGNALS:
     void osd(const QString &what);
 };
 
-class PlasmaShellBus : public QObject
+class PlasmaShellBus : public QObject, protected QDBusContext
 {
     Q_OBJECT
     Q_CLASSINFO("D-Bus Interface", "org.kde.PlasmaShell")
@@ -44,6 +46,7 @@ public:
 
 public Q_SLOTS:
     void activateLauncherMenu() { Q_EMIT launcher(); }
+    QString evaluateScript(const QString &script);
 
 Q_SIGNALS:
     void launcher();

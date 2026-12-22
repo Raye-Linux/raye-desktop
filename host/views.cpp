@@ -2,13 +2,17 @@
 
 #include "views.h"
 
+#include "plasmascript.h"
+
 #include <KConfig>
 #include <KConfigGroup>
 
 #include <QDir>
+#include <QDirIterator>
 #include <QFileInfo>
 #include <QHash>
 #include <QPluginLoader>
+#include <QRandomGenerator>
 #include <QStandardPaths>
 
 #include <algorithm>
@@ -34,8 +38,6 @@ QUrl builtIn(const QString &applet, const QString &file)
         qWarning("raye-desktop-shell: %s has no %s", qPrintable(applet), qPrintable(file));
     return {};
 }
-
-const QString appletsrcName = QStringLiteral("plasma-org.kde.plasma.desktop-appletsrc");
 }
 
 Views::Views(QObject *parent)
@@ -44,8 +46,11 @@ Views::Views(QObject *parent)
     // Plasma writes its settings through a new file, so the folder is
     // watched, not the file
     const QString dir = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation);
-    if (!dir.isEmpty())
-        m_watcher.addPath(dir);
+    // (our own is in raye/)
+    if (!dir.isEmpty()) {
+        QDir(dir).mkpath(QStringLiteral("raye"));
+        m_watcher.addPaths({dir, dir + QStringLiteral("/raye")});
+    }
     QObject::connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, [this] {
         const QFileInfo info(appletsrc());
         const QDateTime now = info.exists() ? info.lastModified() : QDateTime();
@@ -149,28 +154,59 @@ QVariantMap Views::readBackground(const QString &appletsrc, int screen, const QS
                                               : QColor(general.readEntry("Color", QString()).trimmed());
         return colour.isValid() ? QVariantMap{{QStringLiteral("color"), colour}} : QVariantMap();
     }
-    if (plugin != QLatin1String("org.kde.image"))
+    const int fillMode = general.readEntry("FillMode", 2);
+    if (plugin == QLatin1String("org.kde.slideshow")) {
+        const QStringList folders = general.readEntry("SlidePaths", QStringList());
+        if (slide(folders, 0, false).isEmpty())
+            return {};
+        return {{QStringLiteral("slides"), folders},
+                {QStringLiteral("seconds"), qMax(10, general.readEntry("SlideInterval", 900))},
+                {QStringLiteral("shuffle"), general.readEntry("SlideshowMode", 0) == 0},
+                {QStringLiteral("fillMode"), fillMode}};
+    }
+    // an animation shows its still picture here
+    const bool animated = plugin == QLatin1String("org.raye.animated");
+    if (!animated && plugin != QLatin1String("org.kde.image"))
         return {};
-    const QString image = general.readEntry("Image");
+    const QString image = general.readEntry(animated ? "Still" : "Image");
     if (image.isEmpty())
         return {};
     const QString path = QUrl::fromUserInput(image, {}, QUrl::AssumeLocalFile).toLocalFile();
     const QFileInfo info(path);
     if (info.isDir()) {
         const QString best = pickPicture(QDir(path).filePath(QStringLiteral("contents/images")), size);
-        return best.isEmpty() ? QVariantMap() : QVariantMap{{QStringLiteral("source"), QUrl::fromLocalFile(best)}};
+        return best.isEmpty() ? QVariantMap() : QVariantMap{{QStringLiteral("source"), QUrl::fromLocalFile(best)}, {QStringLiteral("fillMode"), fillMode}};
     }
     if (!info.isFile())
         return {};
-    return {{QStringLiteral("source"), QUrl::fromLocalFile(info.absoluteFilePath())}};
+    return {{QStringLiteral("source"), QUrl::fromLocalFile(info.absoluteFilePath())}, {QStringLiteral("fillMode"), fillMode}};
 }
 
-QString Views::appletsrc() const
+QUrl Views::slide(const QStringList &folders, qint64 step, bool shuffle)
 {
-    return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QLatin1Char('/') + appletsrcName;
+    constexpr int most = 5000;
+    QStringList files;
+    for (const QString &folder : folders) {
+        QDirIterator it(QUrl::fromUserInput(folder, {}, QUrl::AssumeLocalFile).toLocalFile(),
+                        {QStringLiteral("*.png"), QStringLiteral("*.jpg"), QStringLiteral("*.jpeg"), QStringLiteral("*.webp"),
+                         QStringLiteral("*.avif"), QStringLiteral("*.jxl"), QStringLiteral("*.bmp")},
+                        QDir::Files | QDir::Readable, QDirIterator::Subdirectories);
+        while (it.hasNext() && files.size() < most)
+            files << it.next();
+    }
+    if (files.isEmpty())
+        return {};
+    files.sort();
+    const qint64 at = shuffle ? QRandomGenerator(quint32(step)).bounded(int(files.size())) : step % files.size();
+    return QUrl::fromLocalFile(files.at(at));
 }
 
-QVariantMap Views::background(int screen, const QSize &size) const
+QString Views::appletsrc()
+{
+    return PlasmaScript::settingsFile(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation));
+}
+
+QVariantMap Views::background(int screen, const QSize &size, int) const
 {
     return readBackground(appletsrc(), screen, size);
 }

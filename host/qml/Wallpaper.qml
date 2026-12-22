@@ -13,7 +13,7 @@ Window {
     property int screenIndex: 0
     readonly property size pixels: Qt.size(width * Screen.devicePixelRatio, height * Screen.devicePixelRatio)
     // the picture or colour picked for the Plasma desktop, else Raye's own
-    readonly property var picked: (Views.backgroundRevision, Views.background(screenIndex, pixels))
+    readonly property var picked: Views.background(screenIndex, pixels, Views.backgroundRevision)
 
     width: screen ? screen.width : 1280
     height: screen ? screen.height : 800
@@ -36,14 +36,35 @@ Window {
     LayerShell.Window.keyboardInteractivity: icons.active ? LayerShell.Window.KeyboardInteractivityOnDemand
                                                        : LayerShell.Window.KeyboardInteractivityNone
 
+    // a slideshow: the step comes from the time, so every screen shows the
+    // same picture and a restart does not change it
+    readonly property int seconds: picked.seconds || 0
+    property real step: 0
+    onSecondsChanged: turn.arm()
+    Timer {
+        id: turn
+        onTriggered: arm()
+        function arm() {
+            stop()
+            if (wall.seconds <= 0)
+                return
+            const length = wall.seconds * 1000, now = Date.now()
+            wall.step = Math.floor(now / length)
+            interval = length - now % length + 50
+            start()
+        }
+    }
+
     Image {
         anchors.fill: parent
-        fillMode: Image.PreserveAspectCrop
+        fillMode: wall.picked.fillMode ?? Image.PreserveAspectCrop
         asynchronous: true
         cache: false
         visible: wall.picked.color === undefined
-        sourceSize: wall.pixels
-        source: wall.picked.source !== undefined ? wall.picked.source : Views.wallpaper(wall.pixels)
+        // tiled and centred pictures keep their own size
+        sourceSize: fillMode <= Image.PreserveAspectCrop ? wall.pixels : undefined
+        source: wall.picked.slides !== undefined ? Views.slide(wall.picked.slides, wall.step, wall.picked.shuffle)
+              : wall.picked.source !== undefined ? wall.picked.source : Views.wallpaper(wall.pixels)
     }
 
     // on the first screen

@@ -38,10 +38,16 @@ public:
     // the Raye wallpaper's picture closest to (and not smaller than) size
     Q_INVOKABLE QUrl wallpaper(const QSize &size, const QString &name = QStringLiteral("Raye")) const;
     // what the user picked for the Plasma desktop of this screen:
-    // { source: url } for a picture, { color } for a plain colour, empty
-    // when there is nothing to follow (no Plasma settings, another kind
-    // of wallpaper, a picture that is gone)
-    Q_INVOKABLE QVariantMap background(int screen, const QSize &size) const;
+    // { source, fillMode } for a picture (the still one of an animation),
+    // { slides, seconds, shuffle, fillMode } for a slideshow, { color } for a
+    // plain colour, empty when there is nothing to follow (no Plasma
+    // settings, another kind of wallpaper, a picture that is gone). The
+    // revision is only there for a binding to follow it: read on the side,
+    // the QML compiler leaves it out
+    Q_INVOKABLE QVariantMap background(int screen, const QSize &size, int revision = 0) const;
+
+    // the picture of a slideshow at a step, the same on every screen
+    Q_INVOKABLE static QUrl slide(const QStringList &folders, qint64 step, bool shuffle);
 
     int backgroundRevision() const { return m_revision; }
 
@@ -53,7 +59,7 @@ Q_SIGNALS:
     void backgroundChanged();
 
 private:
-    QString appletsrc() const;
+    static QString appletsrc();
 
     QFileSystemWatcher m_watcher;
     QDateTime m_lastChange;
