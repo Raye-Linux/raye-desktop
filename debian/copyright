@@ -8,13 +8,17 @@ Comment:
  Libraries of KDE (https://kde.org) linked or loaded by the shell:
   KConfig, KCoreAddons, KI18n, KService - LGPL-2.0-or-later
   KWindowSystem - LGPL-2.1-or-later
+  KIO, which opens files and apps - LGPL-2.0-or-later
   Kirigami - LGPL-2.0-or-later
   LayerShellQt, and libnotificationmanager from Plasma Workspace -
   LGPL-2.1-only or LGPL-3.0-only or later versions accepted by KDE e.V.
   Folder View's module from Plasma Desktop, which lists the desktop's files
   through KIO - GPL-2.0-or-later and LGPL
   KDeclarative's drag and drop module - LGPL-2.0-or-later
-  Plasma's libraries and volume module (plasma-pa) - GPL-2.0-or-later and LGPL
+  libplasma, which loads the drives' part of the tray - LGPL-2.0-or-later and
+  GPL-2.0-or-later
+  The clipboard history (Klipper) from Plasma Workspace, and the volume module
+  (plasma-pa) - GPL-2.0-or-later and LGPL
  Programs of KDE the session runs: KWin, the window manager, and the services
  of Plasma Workspace - GPL-2.0-or-later and LGPL.
  Qt (https://www.qt.io) - LGPL-3.0-only or GPL.

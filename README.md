@@ -3,8 +3,8 @@
 The desktop of Raye Linux, in progress: taskbar, Start, quick settings, clock, notifications and wallpaper in one light shell of our own.
 The logic is in Rust and the interface in Qt Quick. The window manager is KWin for now.
 
-This is an early preview. It is not on any Raye channel yet, and the desktop icons and the notification area are still missing. If the shell keeps
-crashing, the standard taskbar takes over.
+This is an early preview. It is not on any Raye channel yet, and some parts are still missing. If the shell keeps crashing, the standard taskbar
+takes over.
 
 ## Packages and help
 
