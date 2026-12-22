@@ -2,6 +2,7 @@
 // and the icons on the first one.
 import QtQuick
 import QtQuick.Window
+import org.kde.draganddrop as DragDrop
 import org.kde.layershell as LayerShell
 import org.raye.desktop
 import org.raye.shell
@@ -14,6 +15,8 @@ Window {
     readonly property Item icons: iconsLoader.item
     // a right-click where there are no icons to answer it
     signal menuWanted(real x, real y)
+    // files dropped there
+    signal dropped(var event, Item area)
     readonly property size pixels: Qt.size(width * Screen.devicePixelRatio, height * Screen.devicePixelRatio)
     // the picture or colour picked for the Plasma desktop, else Raye's own
     readonly property var picked: Views.background(screenIndex, pixels, Views.backgroundRevision)
@@ -83,6 +86,13 @@ Window {
         enabled: !iconsLoader.active
         acceptedButtons: Qt.RightButton
         onPressed: event => wall.menuWanted(event.x, event.y)
+    }
+    DragDrop.DropArea {
+        id: dropArea
+        anchors.fill: parent
+        enabled: !iconsLoader.active
+        preventStealing: true
+        onDrop: event => wall.dropped(event, dropArea)
     }
 
     // on the first screen

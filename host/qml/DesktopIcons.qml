@@ -245,6 +245,13 @@ FocusScope {
 
     // --- what is dropped here --------------------------------------------------
 
+    // dropped on another screen: into the Desktop folder, in the next free
+    // place; our own icons are there already
+    function takeDrop(event, area) {
+        if (!files.dragging)
+            files.drop(area, event, -1)
+    }
+
     DragDrop.DropArea {
         anchors.fill: parent
         preventStealing: true
