@@ -57,7 +57,17 @@ Window {
                              : edge === "left" ? (LayerShell.Window.AnchorLeft | LayerShell.Window.AnchorTop | LayerShell.Window.AnchorBottom)
                              : edge === "right" ? (LayerShell.Window.AnchorRight | LayerShell.Window.AnchorTop | LayerShell.Window.AnchorBottom)
                              : (LayerShell.Window.AnchorBottom | LayerShell.Window.AnchorLeft | LayerShell.Window.AnchorRight)
-    LayerShell.Window.exclusionZone: Logic.exclusiveZone(ShellTokens.taskbarHeight, ShellSettings.autoHide)
+    // over the taskbar of a shell that crashed, until this one is drawn: with
+    // room of its own it would sit above it
+    LayerShell.Window.exclusionZone: LastPicture.held ? -1 : Logic.exclusiveZone(ShellTokens.taskbarHeight, ShellSettings.autoHide)
+    property bool drawn: false
+    onFrameSwapped: if (!drawn && startRow.item && taskBar.item) drawn = true
+    onDrawnChanged: shell.takeOver()
+    Connections {
+        target: LastPicture
+        // the window manager hears of the room with the next picture
+        function onHeldChanged() { panel.update() }
+    }
     // Win+T: takes the keys, then only holds them until a window is picked
     // 0 none, 1 asked for, 2 has them
     property int keys: 0

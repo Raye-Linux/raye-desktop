@@ -9,6 +9,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "core.h"
+#include "lastpicture.h"
 #include "shellbus.h"
 #include "stdioguard.h"
 
@@ -21,13 +22,16 @@
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
 #include <QDBusReply>
+#include <QFile>
 #include <QApplication>
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
+#include <QStandardPaths>
 #include <QTimer>
 
 #include <chrono>
 #include <malloc.h>
+#include <wayland-client-core.h>
 
 using namespace std::chrono_literals;
 
@@ -60,6 +64,15 @@ void endSplash()
     call.setArguments({QStringLiteral("desktop")});
     call.setAutoStartService(false);
     QDBusConnection::sessionBus().send(call);
+}
+
+// a crash keeps the last picture on the screen until the next shell is there
+void keepPictureAtCrash(const QGuiApplication &app)
+{
+    const auto *wayland = app.nativeInterface<QNativeInterface::QWaylandApplication>();
+    const QString folder = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
+    if (wayland && !folder.isEmpty())
+        LastPicture::install(wl_display_get_fd(wayland->display()), QFile::encodeName(folder + QStringLiteral("/raye-desktop-picture")).constData());
 }
 
 // what starting up, popups and menus leave behind goes back to the system
@@ -108,6 +121,8 @@ int main(int argc, char **argv)
         qWarning("raye-desktop-shell: a desktop shell is already running");
         return 1;
     }
+
+    keepPictureAtCrash(app);
 
     // Without KWin's window list there is no taskbar: end, and systemd starts
     // the shell again, or Plasma's when that keeps failing.

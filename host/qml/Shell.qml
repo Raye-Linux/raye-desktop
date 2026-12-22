@@ -57,6 +57,17 @@ Item {
 
     readonly property var screens: Logic.uniqueScreens(Qt.application.screens)
 
+    // everything is drawn: the picture of a shell that crashed can go
+    function takeOver() {
+        if (!LastPicture.held)
+            return
+        for (const parts of [panels, walls])
+            for (let i = 0; i < screens.length; ++i)
+                if (!parts.objectAt(i) || !parts.objectAt(i).drawn)
+                    return
+        LastPicture.release()
+    }
+
     Instantiator {
         id: panels
         model: desktopShell.screens
@@ -76,6 +87,7 @@ Item {
             required property int index
             screen: modelData
             screenIndex: index
+            onDrawnChanged: desktopShell.takeOver()
             onMenuWanted: (x, y) => {
                 const first = walls.objectAt(0)
                 if (first && first.icons)

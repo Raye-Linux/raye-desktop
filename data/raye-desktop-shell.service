@@ -16,6 +16,8 @@ ExecStart=/usr/bin/raye-desktop-shell
 # always: a shell that ends by itself loses its bus name first, and systemd
 # takes that for a normal end
 Restart=always
+# the crash file and the last picture outlive a crashed shell (lastpicture.h)
+KillMode=process
 # without it OnFailure= fires at the first crash, not the last
 RestartMode=direct
 RestartSec=200ms

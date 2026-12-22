@@ -20,7 +20,10 @@ Window {
 
     width: screen ? screen.width : 1280
     height: screen ? screen.height : 800
-    color: picked.color !== undefined ? picked.color : "#0e0a17"
+    // the picture of a shell that crashed shows through until ours is loaded
+    color: picked.color !== undefined ? picked.color : LastPicture.held ? "transparent" : "#0e0a17"
+    property bool drawn: false
+    onFrameSwapped: if (!drawn && picture.status !== Image.Loading) drawn = true
     flags: Qt.FramelessWindowHint
     visible: true
 
@@ -59,6 +62,7 @@ Window {
     }
 
     Image {
+        id: picture
         anchors.fill: parent
         fillMode: wall.picked.fillMode ?? Image.PreserveAspectCrop
         asynchronous: true

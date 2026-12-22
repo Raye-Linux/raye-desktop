@@ -4,6 +4,11 @@ target_include_directories(tst_tasks PRIVATE ../host)
 target_link_libraries(tst_tasks PRIVATE core Qt6::Gui Qt6::Qml Qt6::Test KF6::KIOGui KF6::Service KF6::CoreAddons)
 add_test(NAME tasks COMMAND tst_tasks)
 
+add_executable(tst_lastpicture tst_lastpicture.cpp ../host/lastpicture.cpp ../host/lastpicture.h)
+target_include_directories(tst_lastpicture PRIVATE ../host)
+target_link_libraries(tst_lastpicture PRIVATE Qt6::Qml Qt6::Test)
+add_test(NAME lastpicture COMMAND tst_lastpicture)
+
 add_executable(tst_plasmascript tst_plasmascript.cpp ../host/plasmascript.cpp ../host/plasmascript.h)
 target_include_directories(tst_plasmascript PRIVATE ../host)
 target_link_libraries(tst_plasmascript PRIVATE Qt6::Qml Qt6::Test KF6::ConfigCore)
