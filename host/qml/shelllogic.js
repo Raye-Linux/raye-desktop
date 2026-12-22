@@ -178,3 +178,18 @@ function freeArea(width, height, edge, thickness) {
 function centredStart(barWidth, rowWidth, endWidth, margin) {
     return Math.max(margin, Math.round(Math.min((barWidth - rowWidth) / 2, barWidth - endWidth - margin - rowWidth)))
 }
+
+// The events as raye-calendar-tool prints them; its times have no zone and
+// are local. One that cannot be read is left out.
+function parseAgenda(text) {
+    let list
+    try {
+        list = JSON.parse(text)
+    } catch (e) {
+        return []
+    }
+    return (Array.isArray(list) ? list : []).map(e => ({
+        title: String(e.title || ""), start: new Date(e.start), end: new Date(e.end), allDay: !!e.allDay,
+        color: String(e.color || ""), holiday: !!e.holiday
+    })).filter(e => !isNaN(e.start.getTime()) && !isNaN(e.end.getTime()))
+}

@@ -19,6 +19,12 @@ target_include_directories(tst_osdbus PRIVATE ../host)
 target_link_libraries(tst_osdbus PRIVATE Qt6::Qml Qt6::DBus Qt6::Test KF6::ConfigCore KF6::I18n)
 add_test(NAME osdbus COMMAND tst_osdbus)
 
+add_executable(tst_agenda tst_agenda.cpp ../host/agenda.cpp ../host/agenda.h)
+target_include_directories(tst_agenda PRIVATE ../host)
+target_compile_definitions(tst_agenda PRIVATE RAYE_CALENDAR_TOOL="${CMAKE_CURRENT_SOURCE_DIR}/fake-calendar-tool")
+target_link_libraries(tst_agenda PRIVATE Qt6::Qml Qt6::Test)
+add_test(NAME agenda COMMAND tst_agenda)
+
 find_program(QMLTESTRUNNER qmltestrunner HINTS ${QT6_INSTALL_PREFIX}/${QT6_INSTALL_BINS} /usr/lib/qt6/bin REQUIRED)
 add_test(NAME shelllogic COMMAND ${QMLTESTRUNNER} -input ${CMAKE_CURRENT_SOURCE_DIR}/tst_shelllogic.qml)
 

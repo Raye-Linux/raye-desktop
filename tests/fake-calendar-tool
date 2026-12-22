@@ -1,0 +1,4 @@
+#!/bin/sh
+# agenda FROM TO : November answers late
+[ "$2" = 2026-11-01 ] && sleep 0.5
+printf '["%s"]' "$2"

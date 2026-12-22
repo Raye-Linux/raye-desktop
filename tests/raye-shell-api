@@ -35,9 +35,9 @@ give plasmoids/org.raye.taskbar/contents/ui/AppAudio.qml revision streams normal
 give plasmoids/org.raye.taskbar/contents/ui/taskbarlogic.js
 give plasmoids/org.raye.quicksettings/contents/ui/Backend.qml
 give plasmoids/org.raye.quicksettings/contents/ui/PanelFrame.qml outsideClicked panel
-give plasmoids/org.raye.quicksettings/contents/ui/QuickPanel.qml backend requestClose closed openSettings launch shown margin
+give plasmoids/org.raye.quicksettings/contents/ui/QuickPanel.qml backend actionCenter availableHeight requestClose closed openSettings launch shown margin
 give plasmoids/org.raye.quicksettings/contents/ui/QuickPill.qml backend selected
-give plasmoids/org.raye.clock/contents/ui/Centre.qml model controller now doNotDisturb focusRemaining focusMinutes requestClose closed shown margin
+give plasmoids/org.raye.clock/contents/ui/Centre.qml model controller now doNotDisturb focusRemaining focusMinutes calendarAvailable calendarEvents requestClose closed shown margin
 give plasmoids/org.raye.clock/contents/ui/ClockButton.qml now twentyFour showSeconds showDate longDate unreadCount
 give plasmoids/org.raye.clock/contents/ui/toasts/Toasts.qml screenGeometry panelTop centreOpen doNotDisturb window
 

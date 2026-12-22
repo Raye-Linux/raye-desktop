@@ -24,6 +24,12 @@ Flyout {
 
     onOutsideClicked: close()
 
+    property var events: []
+    Connections {
+        target: Agenda
+        function onReady(json) { popup.events = Logic.parseAgenda(json) }
+    }
+
     NotificationManager.Settings {
         id: settings
     }
@@ -97,7 +103,7 @@ Flyout {
             popup.close()
             Launcher.launch("org.raye.clock.desktop")
         }
-        function requestAgenda(from, to) {}
+        function requestAgenda(from, to) { Agenda.ask(from, to) }
         function openCalendar(day, isNew) {
             popup.close()
             Launcher.openUrl("raye-calendar:?" + (isNew ? "new=" : "day=") + day)
@@ -121,6 +127,8 @@ Flyout {
             item.model = notifications
             item.controller = controller
             item.now = Qt.binding(() => popup.now)
+            item.calendarAvailable = Agenda.available
+            item.calendarEvents = Qt.binding(() => popup.events)
             item.doNotDisturb = Qt.binding(() => popup.doNotDisturb)
             item.focusRemaining = Qt.binding(() => Logic.focusRemaining(ShellSettings.focusUntil, popup.now))
             item.focusMinutes = Qt.binding(() => popup.focusMinutes)

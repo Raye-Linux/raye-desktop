@@ -97,4 +97,12 @@ TestCase {
         compare(Logic.centredStart(1024, 700, 190, 8), 126) // 162 would run into the clock
         compare(Logic.centredStart(1024, 900, 190, 8), 8)
     }
+
+    function test_agenda() {
+        const events = Logic.parseAgenda('[{"title":"Dentist","start":"2026-11-01T09:30:00","end":"2026-11-01T10:30:00","allDay":false},'
+                                         + '{"title":"broken","start":"never"}]')
+        compare(events.length, 1)
+        compare(events[0].start.getHours(), 9)
+        compare(Logic.parseAgenda("no answer").length, 0)
+    }
 }

@@ -12,6 +12,8 @@ Flyout {
     title: i18nd("raye_shell_quicksettings", "Quick settings")
     content: frame.item
     readonly property bool open: visible
+    // the Windows 10 look: the whole side of the screen, against its edges
+    readonly property bool fullSide: !!panelLoader.item && panelLoader.item.actionCenter
 
     onOutsideClicked: close()
 
@@ -23,7 +25,8 @@ Flyout {
         // side (KWin keeps this window off the bar's own edge)
         readonly property int m: frame.item && frame.item.panel ? frame.item.panel.margin || 0 : 0
         readonly property var at: BarEdge.place(ShellTokens.barEdge, { x: 0, y: 0, width: popup.width, height: popup.height },
-                                                0, ShellTokens.flyoutGap, width - 2 * m, height - 2 * m, "end", null, 12)
+                                                0, popup.fullSide ? 0 : ShellTokens.flyoutGap, width - 2 * m, height - 2 * m, "end", null,
+                                                popup.fullSide ? 0 : 12)
         x: at.x - m
         y: at.y - m
         onLoaded: item.outsideClicked.connect(popup.close)
@@ -37,6 +40,7 @@ Flyout {
         y: frame.item && ShellTokens.barEdge !== "top" ? frame.item.height - height : 0
         onLoaded: {
             item.backend = Qt.binding(() => popup.system)
+            item.availableHeight = Qt.binding(() => popup.height)
             item.requestClose.connect(popup.close)
             item.closed.connect(() => popup.visible = false)
             item.openSettings.connect(page => Launcher.openSettings(page))
