@@ -92,6 +92,10 @@ Flyout {
             settings.notificationsInhibitedUntil = undefined
             settings.save()
         }
+        function openClock() {
+            popup.close()
+            Launcher.launch("org.raye.clock.desktop")
+        }
         function requestAgenda(from, to) {}
         function openCalendar(day, isNew) {
             popup.close()
