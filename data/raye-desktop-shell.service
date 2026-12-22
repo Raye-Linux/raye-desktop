@@ -13,7 +13,9 @@ Type=dbus
 # its own name: two units with one BusName make systemd refuse them both
 BusName=org.raye.Desktop
 ExecStart=/usr/bin/raye-desktop-shell
-Restart=on-failure
+# always: a shell that ends by itself loses its bus name first, and systemd
+# takes that for a normal end
+Restart=always
 # without it OnFailure= fires at the first crash, not the last
 RestartMode=direct
 RestartSec=200ms
