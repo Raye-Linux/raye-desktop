@@ -5,6 +5,17 @@
 # Plasma sign-in would start without plasmashell.
 forget() { systemctl --user unset-environment RAYE_DESKTOP 2>/dev/null; }
 trap forget EXIT
-trap 'exit 143' HUP INT TERM
 export RAYE_DESKTOP=1
-startplasma-wayland
+startplasma-wayland &
+session=$!
+# sh runs a trap only once the program in front is done: the session is in the
+# back, so that being told to end reaches it at once
+trap 'kill -TERM "$session" 2>/dev/null' HUP INT TERM
+wait "$session"
+status=$?
+# the first wait ends with the signal, not with the session
+while kill -0 "$session" 2>/dev/null; do
+    wait "$session"
+    status=$?
+done
+exit "$status"

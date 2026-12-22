@@ -11,3 +11,5 @@ add_test(NAME plasmascript COMMAND tst_plasmascript)
 
 find_program(QMLTESTRUNNER qmltestrunner HINTS ${QT6_INSTALL_PREFIX}/${QT6_INSTALL_BINS} /usr/lib/qt6/bin REQUIRED)
 add_test(NAME shelllogic COMMAND ${QMLTESTRUNNER} -input ${CMAKE_CURRENT_SOURCE_DIR}/tst_shelllogic.qml)
+
+add_test(NAME session COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/test_session.sh ${CMAKE_SOURCE_DIR}/data/raye-desktop-session)
