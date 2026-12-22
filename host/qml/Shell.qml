@@ -141,6 +141,13 @@ Item {
         property string opens
         onActivated: desktopShell.toggle(opens, null)
     }
+    // the lone Win key: Plasma's own action for it, which the user may have moved
+    Key {
+        name: "activate application launcher"
+        text: i18nd("plasmashell", "Activate Application Launcher")
+        sequence: "Meta"
+        opens: "start"
+    }
     Key {
         name: "raye-start"
         text: i18nd("raye_shell_start", "Open Start")
