@@ -108,12 +108,13 @@ impl Desk {
         self.windows.get(id)
     }
 
-    /// The main window a dialog belongs to; itself when it has none.
+    /// The main window a dialog belongs to; itself when it has none, or none
+    /// with a button (a tray app's hidden window, one on another desktop).
     fn main_of<'a>(&'a self, window: &'a Window) -> &'a Window {
         let mut seen = HashSet::from([window.id.as_str()]);
         let mut at = window;
         while let Some(parent) = at.parent.as_ref().and_then(|p| self.windows.get(p)) {
-            if !seen.insert(&parent.id) {
+            if !seen.insert(&parent.id) || !parent.ready || parent.skip_taskbar || !self.is_here(parent) {
                 break;
             }
             at = parent;
@@ -323,6 +324,17 @@ mod tests {
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].windows.len(), 1);
         assert!(rows[0].active);
+    }
+
+    #[test]
+    fn a_dialog_of_a_hidden_window_has_its_own_button() {
+        let w = [("1", "chat"), ("2", "chat")];
+        let mut d = desk(&w);
+        d.window_mut("1").skip_taskbar = true;
+        d.window_mut("2").parent = Some("1".into());
+        let rows = d.rows(&query(&[], &w));
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].windows[0].id, "2");
     }
 
     #[test]
