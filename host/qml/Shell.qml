@@ -23,6 +23,10 @@ Item {
     readonly property bool centreOpen: centre.open
     readonly property bool trayOpen: tray.open || trayMenu.opened
     readonly property int unreadCount: history.unreadNotificationsCount
+    readonly property bool doNotDisturb: centre.doNotDisturb
+    readonly property real focusFraction: Logic.focusFraction(centre.focusRemaining, centre.focusMinutes)
+    // the Windows 10 look has its notifications over the quick settings
+    readonly property bool actionCenter: ShellSettings.windows10 && ShellTokens.barEdge === "bottom"
     // the network, volume and battery state, shared by the pill and the panel
     readonly property var system: systemLoader.item
 
@@ -117,11 +121,14 @@ Item {
     QuickPopup {
         id: quick
         system: desktopShell.system
+        // seen when it opens, and what came in until it closed too
+        onOpenChanged: if (desktopShell.actionCenter) centre.markRead()
     }
     CentrePopup {
         id: centre
         now: desktopShell.now
         badgeModel: history
+        calendarOnly: desktopShell.actionCenter
     }
     // The clock applet's own pop-ups, on the first screen. After the quick
     // settings: opened the other way round, plasma-pa does not tell them
@@ -137,7 +144,7 @@ Item {
                 return s ? Qt.rect(s.virtualX, s.virtualY, s.width, s.height) : Qt.rect(0, 0, 0, 0)
             })
             item.panelTop = Qt.binding(() => panel ? panel.y : 0)
-            item.centreOpen = Qt.binding(() => centre.open)
+            item.centreOpen = Qt.binding(() => centre.open || (desktopShell.actionCenter && quick.open))
             item.doNotDisturb = Qt.binding(() => centre.doNotDisturb)
             item.window = Qt.binding(() => panel)
         }
@@ -155,6 +162,7 @@ Item {
     // --- the menus of the right button: on Start, on the bar's free space ------
 
     readonly property bool menuOpen: (quickLinks.item && quickLinks.item.opened) || (barMenu.item && barMenu.item.opened)
+                                    || (clockMenu.item && clockMenu.item.opened)
                                     || drivesOpen || false
     readonly property bool drivesOpen: drivesMenu.item !== null && drivesMenu.item.opened
     Loader {
@@ -208,6 +216,28 @@ Item {
         closeFlyouts()
         barMenu.active = true
         barMenu.item.open(item, x)
+    }
+
+    Loader {
+        id: clockMenu
+        active: false
+        sourceComponent: PanelMenu {
+            RayeMenuItem {
+                text: i18nd("raye_shell_clock", "Adjust date and time")
+                icon.name: "view-calendar"
+                onTriggered: Launcher.openSettings("time/date-time")
+            }
+            RayeMenuItem {
+                text: i18nd("raye_shell_clock", "Notification settings")
+                icon.name: "notifications"
+                onTriggered: Launcher.openSettings("system/notifications")
+            }
+        }
+    }
+    function openClockMenu(button) {
+        closeFlyouts()
+        clockMenu.active = true
+        clockMenu.item.open(button, button.width / 2)
     }
 
     // --- what waits until the desktop is up: drives and the clipboard ----------
@@ -345,6 +375,12 @@ Item {
         text: i18nd("raye_shell_quicksettings", "Open quick settings")
         sequence: "Meta+A"
         opens: "quick"
+    }
+    Key {
+        name: "raye-notifications"
+        text: i18nd("raye_shell_clock", "Notifications")
+        sequence: "Meta+N"
+        opens: desktopShell.actionCenter ? "quick" : "centre"
     }
     Instantiator {
         model: 9

@@ -9,14 +9,14 @@
 # is already installed. Then raise the number here and in debian/control
 # (Provides: raye-shell-api-N): the old Raye Desktop is held back instead.
 # A new name to give needs no new number. tests/desktop_api.py checks this.
-interface 1
+interface 2
 
 give lib/src/activeoutput.h geometry
 give lib/src/blurbehind.h item active
 give lib/src/globalshortcut.h name text sequence activated
 give lib/src/launcher.h endProcess invokeShortcut launch openSettings openUrl parentPid
 give lib/src/motion.h pointToPoint
-give lib/src/shellsettings.h alignment autoHide badges clockShowDate clockShowSeconds clockUse24h endTask focusUntil multiDisplayApps taskbarPinned windows10
+give lib/src/shellsettings.h alignment autoHide badges clockShowDate clockShowSeconds clockUse24h endTask focusUntil multiDisplayApps showDesktopCorner taskbarPinned windows10
 give lib/qml/ShellTokens.qml accent barEdge barVertical buttonPitch buttonSize caption durationFast durationNormal edgeMargin flyoutGap radiusButton taskbar taskbarDark taskbarHeight taskbarText textOnAccent windows7
 give lib/qml/AcrylicSurface.qml
 give lib/qml/BarBackground.qml edge frosted
@@ -37,8 +37,8 @@ give plasmoids/org.raye.quicksettings/contents/ui/Backend.qml
 give plasmoids/org.raye.quicksettings/contents/ui/PanelFrame.qml outsideClicked panel
 give plasmoids/org.raye.quicksettings/contents/ui/QuickPanel.qml backend actionCenter availableHeight requestClose closed openSettings launch shown margin
 give plasmoids/org.raye.quicksettings/contents/ui/QuickPill.qml backend selected
-give plasmoids/org.raye.clock/contents/ui/Centre.qml model controller now doNotDisturb focusRemaining focusMinutes calendarAvailable calendarEvents requestClose closed shown margin
-give plasmoids/org.raye.clock/contents/ui/ClockButton.qml now twentyFour showSeconds showDate longDate unreadCount
+give plasmoids/org.raye.clock/contents/ui/Centre.qml model controller now calendarOnly doNotDisturb focusRemaining focusMinutes calendarAvailable calendarEvents requestClose closed shown margin
+give plasmoids/org.raye.clock/contents/ui/ClockArea.qml now twentyFour longDate unreadCount doNotDisturb focusFraction bellApart centreOpen actionCenterOpen clockClicked bellClicked menuRequested
 give plasmoids/org.raye.clock/contents/ui/toasts/Toasts.qml screenGeometry panelTop centreOpen doNotDisturb window
 
 ask plasmoids/org.raye.taskbar/contents/ui activate activateWindow audioOf audioRevision closeWindow counts cycle desktopId endTask isPinned launch minimize move newInstance openUrls publishGeometry? revision setVolume taskAt toggleMute togglePin windowsOf

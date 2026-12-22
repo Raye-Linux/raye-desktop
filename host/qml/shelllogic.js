@@ -48,6 +48,11 @@ function focusRemaining(until, now) {
     return Math.max(0, Math.ceil((until.getTime() - now.getTime()) / 1000))
 }
 
+// What is left of it, 1 to 0, or -1 when there is none.
+function focusFraction(remaining, minutes) {
+    return remaining > 0 && minutes > 0 ? Math.min(1, remaining / (minutes * 60)) : -1
+}
+
 // Whether the bar is out of sight: only with the setting on, and never
 // while the pointer is on it or a Start / quick settings / centre flyout is open.
 function barHidden(autoHide, hovered, popupOpen) {

@@ -16,6 +16,12 @@ TestCase {
         compare(Logic.uniqueScreens(undefined).length, 0)
     }
 
+    function test_whatIsLeftOfAFocusSession() {
+        compare(Logic.focusFraction(900, 30), 0.5)
+        compare(Logic.focusFraction(3600, 30), 1)
+        compare(Logic.focusFraction(0, 30), -1)
+    }
+
     function test_clockFollowsTheRegionUnlessChosen() {
         verify(!Logic.use24h("auto", "h:mm AP"))
         verify(Logic.use24h("auto", "HH:mm"))

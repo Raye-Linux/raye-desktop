@@ -19,6 +19,9 @@ Flyout {
     title: i18nd("raye_shell_clock", "Notifications")
     content: loader.item
     readonly property bool open: visible
+    // the calendar alone: the notifications are with the quick settings
+    property bool calendarOnly: false
+    readonly property int focusRemaining: Logic.focusRemaining(ShellSettings.focusUntil, now)
     readonly property bool doNotDisturb: Logic.dndActive(settings.notificationsInhibitedUntil, now,
                                                          settings.notificationsInhibitedByApplication)
 
@@ -120,7 +123,7 @@ Flyout {
         anchors.right: parent.right
         anchors.bottom: ShellTokens.barEdge === "top" ? undefined : parent.bottom
         anchors.top: ShellTokens.barEdge === "top" ? parent.top : undefined
-        anchors.rightMargin: 12 - (item ? item.margin : 0)
+        anchors.rightMargin: ShellTokens.flyoutGap - (item ? item.margin : 0)
         anchors.bottomMargin: ShellTokens.flyoutGap - (item ? item.margin : 0)
         anchors.topMargin: ShellTokens.flyoutGap - (item ? item.margin : 0)
         onLoaded: {
@@ -130,7 +133,8 @@ Flyout {
             item.calendarAvailable = Agenda.available
             item.calendarEvents = Qt.binding(() => popup.events)
             item.doNotDisturb = Qt.binding(() => popup.doNotDisturb)
-            item.focusRemaining = Qt.binding(() => Logic.focusRemaining(ShellSettings.focusUntil, popup.now))
+            item.focusRemaining = Qt.binding(() => popup.focusRemaining)
+            item.calendarOnly = Qt.binding(() => popup.calendarOnly)
             item.focusMinutes = Qt.binding(() => popup.focusMinutes)
             item.requestClose.connect(popup.close)
             item.closed.connect(() => popup.visible = false)
@@ -149,6 +153,10 @@ Flyout {
         visible = true
         c.animated = true
         requestActivate()
+        if (!calendarOnly)
+            markRead()
+    }
+    function markRead() {
         if (badgeModel)
             badgeModel.lastRead = new Date()
     }

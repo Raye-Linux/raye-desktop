@@ -26,9 +26,11 @@ Window {
     readonly property bool hidden: Logic.barHidden(ShellSettings.autoHide, pointerOn, popupOpen)
     // read as panel.<name> by the bar's rows: they belong to the window, not
     // to the inner bar item
-    readonly property int rightWidth: right.width + ShellTokens.edgeMargin
+    readonly property int rightWidth: right.width + endMargin
     // on a side the quick settings and the clock end the column instead
-    readonly property int rightHeight: right.height + ShellTokens.edgeMargin
+    readonly property int rightHeight: right.height + endMargin
+    // the strip that shows the desktop goes up to the corner
+    readonly property int endMargin: ShellSettings.showDesktopCorner ? 0 : ShellTokens.edgeMargin
     readonly property int groupWidth: (startRow.item ? startRow.item.width : 0) + (taskBar.item ? taskBar.item.rowWidth : 0)
     // the screen edge the bar sits on ([Taskbar] Position); on a side the
     // buttons are stacked from the top, as Windows 10 does
@@ -221,12 +223,12 @@ Window {
         Grid {
             id: right
             objectName: "barEnd"
-            // one column on a side, else one row (never both set, so no step between)
-            columns: panel.vertical ? 1 : 100
+            // one column on a side, else one row of what shows
+            columns: panel.vertical ? 1 : Math.max(1, visibleChildren.length)
             verticalItemAlignment: Grid.AlignVCenter
             horizontalItemAlignment: Grid.AlignHCenter
-            x: panel.vertical ? Math.round((bar.width - width) / 2) : bar.width - width - ShellTokens.edgeMargin
-            y: panel.vertical ? bar.height - height - ShellTokens.edgeMargin : Math.round((bar.height - height) / 2)
+            x: panel.vertical ? Math.round((bar.width - width) / 2) : bar.width - width - panel.endMargin
+            y: panel.vertical ? bar.height - height - panel.endMargin : Math.round((bar.height - height) / 2)
             spacing: 2
 
             TrayButton {
@@ -250,7 +252,7 @@ Window {
                 Binding {
                     target: pill.item
                     property: "selected"
-                    value: panel.openedHere && panel.shell.quickOpen
+                    value: panel.openedHere && panel.shell.quickOpen && !panel.shell.actionCenter
                     when: pill.item !== null
                 }
             }
@@ -260,15 +262,22 @@ Window {
                 // read again when the bar turns: its labels keep their old places
                 readonly property bool turned: panel.vertical
                 onTurnedChanged: { active = false; active = true }
-                source: Views.url("org.raye.clock", "ClockButton.qml")
+                width: panel.vertical ? bar.width : (item ? item.implicitWidth : 0)
+                height: panel.vertical ? (item ? item.implicitHeight : 0) : bar.height
+                source: Views.url("org.raye.clock", "ClockArea.qml")
                 onLoaded: {
                     item.now = Qt.binding(() => panel.shell.now)
                     item.twentyFour = Qt.binding(() => panel.shell.twentyFour)
-                    item.showSeconds = Qt.binding(() => ShellSettings.clockShowSeconds)
-                    item.showDate = Qt.binding(() => ShellSettings.clockShowDate)
                     item.longDate = Qt.binding(() => panel.shell.now.toLocaleDateString(Qt.locale(), Locale.LongFormat))
                     item.unreadCount = Qt.binding(() => panel.shell.unreadCount)
-                    item.clicked.connect(() => panel.shell.toggle("centre", panel))
+                    item.doNotDisturb = Qt.binding(() => panel.shell.doNotDisturb)
+                    item.focusFraction = Qt.binding(() => panel.shell.focusFraction)
+                    item.bellApart = Qt.binding(() => panel.shell.actionCenter)
+                    item.centreOpen = Qt.binding(() => panel.openedHere && panel.shell.centreOpen)
+                    item.actionCenterOpen = Qt.binding(() => panel.openedHere && panel.shell.actionCenter && panel.shell.quickOpen)
+                    item.clockClicked.connect(() => panel.shell.toggle("centre", panel))
+                    item.bellClicked.connect(() => panel.shell.toggle("quick", panel))
+                    item.menuRequested.connect(button => panel.shell.openClockMenu(button))
                 }
             }
         }
