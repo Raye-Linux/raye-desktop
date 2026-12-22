@@ -23,7 +23,7 @@ Window {
     // the picture of a shell that crashed shows through until ours is loaded
     color: picked.color !== undefined ? picked.color : LastPicture.held ? "transparent" : "#0e0a17"
     property bool drawn: false
-    onFrameSwapped: if (!drawn && picture.status !== Image.Loading) drawn = true
+    onFrameSwapped: if (!drawn && picture.status !== Image.Loading) { drawn = true; update() }
     flags: Qt.FramelessWindowHint
     visible: true
 
@@ -38,8 +38,9 @@ Window {
                                | LayerShell.Window.AnchorLeft | LayerShell.Window.AnchorRight
     // under the taskbar too
     LayerShell.Window.exclusionZone: -1
-    // a click on the desktop gives its icons the keys
-    LayerShell.Window.keyboardInteractivity: iconsLoader.active ? LayerShell.Window.KeyboardInteractivityOnDemand
+    // A click on the desktop gives its icons the keys. Asked for once it is
+    // there: a surface that appears with it takes them from the open window.
+    LayerShell.Window.keyboardInteractivity: iconsLoader.active && drawn ? LayerShell.Window.KeyboardInteractivityOnDemand
                                                        : LayerShell.Window.KeyboardInteractivityNone
 
     // a slideshow: the step comes from the time, so every screen shows the
