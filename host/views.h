@@ -12,6 +12,7 @@
 #include <QDateTime>
 #include <QFileSystemWatcher>
 #include <QObject>
+#include <QQuickWindow>
 #include <QSize>
 #include <QUrl>
 #include <QVariantMap>
@@ -29,6 +30,9 @@ class Views : public QObject
 public:
     explicit Views(QObject *parent = nullptr);
 
+    // whether a hidden window keeps its drawing memory, to open faster;
+    // false also gives back what it has
+    Q_INVOKABLE void keepReady(QQuickWindow *window, bool keep) const;
     // contents/ui/<file> of an applet, empty when it is not installed
     Q_INVOKABLE QUrl url(const QString &applet, const QString &file) const;
     // a file of the Raye on-screen display (raye-shell's shell/osd, linked from

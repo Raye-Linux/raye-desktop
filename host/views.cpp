@@ -14,8 +14,10 @@
 #include <QPluginLoader>
 #include <QRandomGenerator>
 #include <QStandardPaths>
+#include <QTimer>
 
 #include <algorithm>
+#include <malloc.h>
 
 namespace
 {
@@ -38,6 +40,17 @@ QUrl builtIn(const QString &applet, const QString &file)
         qWarning("raye-desktop-shell: %s has no %s", qPrintable(applet), qPrintable(file));
     return {};
 }
+}
+
+void Views::keepReady(QQuickWindow *window, bool keep) const
+{
+    window->setPersistentGraphics(keep);
+    window->setPersistentSceneGraph(keep);
+    if (keep)
+        return;
+    window->releaseResources();
+    // the drawing threads end first; then what they freed goes to the system
+    QTimer::singleShot(2000, this, [] { malloc_trim(0); });
 }
 
 Views::Views(QObject *parent)

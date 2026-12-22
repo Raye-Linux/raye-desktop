@@ -6,6 +6,7 @@
 import QtQuick
 import QtQuick.Window
 import org.kde.layershell as LayerShell
+import org.raye.desktop
 
 Window {
     id: flyout
@@ -25,6 +26,15 @@ Window {
     // declared inside the shell's Item: without this Qt waits for that
     // item's window, which never shows, before showing this one
     transientParent: null
+
+    // closed for a minute: its drawing memory goes, up to 40 MiB each
+    property bool ready: false
+    onVisibleChanged: if (visible) { ready = true; Views.keepReady(flyout, true) }
+    Timer {
+        interval: 60000
+        running: flyout.ready && !flyout.visible
+        onTriggered: { flyout.ready = false; Views.keepReady(flyout, false) }
+    }
 
     LayerShell.Window.scope: layerName
     LayerShell.Window.layer: LayerShell.Window.LayerTop
