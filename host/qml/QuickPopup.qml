@@ -51,6 +51,8 @@ Flyout {
         panelLoader.item.shown = true
         visible = true
         requestActivate()
+        // the frame would keep the keys, and Esc with them
+        panelLoader.item.forceActiveFocus()
     }
     function close() {
         if (visible && panelLoader.item)
