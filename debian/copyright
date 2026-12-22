@@ -1,6 +1,23 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: raye-desktop
-Source: https://github.com/Raye-Linux
+Source: https://github.com/Raye-Linux/raye-desktop
+Comment:
+ Raye Desktop's own code is Raye Linux's. It uses the parts below, which keep
+ their authors and licences. None of their code is copied here.
+ .
+ Libraries of KDE (https://kde.org) linked or loaded by the shell:
+  KConfig, KCoreAddons, KI18n, KService - LGPL-2.0-or-later
+  KWindowSystem - LGPL-2.1-or-later
+  Kirigami - LGPL-2.0-or-later
+  LayerShellQt - LGPL-3.0-or-later
+  libnotificationmanager, from Plasma Workspace - LGPL-2.1-only or
+  LGPL-3.0-only or later versions accepted by KDE e.V.
+  Plasma's libraries and volume module (plasma-pa) - GPL-2.0-or-later and LGPL
+ Programs of KDE the session runs: KWin, the window manager, and the services
+ of Plasma Workspace - GPL-2.0-or-later and LGPL.
+ Qt (https://www.qt.io) - LGPL-3.0-only or GPL.
+ .
+ Each one's full list of authors is in /usr/share/doc/<package>/copyright.
 
 Files: *
 Copyright: 2026 Raye Linux
@@ -10,9 +27,19 @@ Files: vendor/*
 Copyright: the authors named in each crate's Cargo.toml
 License: MIT or Apache-2.0
 Comment: Rust crates built into the shell. Each folder holds its licence texts.
+ memchr is under the Unlicense or MIT, unicode-ident also under Unicode-3.0.
+
+Files: vendor/wayland-protocols-plasma/plasma-wayland-protocols/*
+Copyright: the KDE authors named in each file
+License: LGPL-2.1-or-later
+Comment: Descriptions of Wayland protocols. Some of the files are under
+ MIT, MIT-CMU or BSD-3-Clause, as each one says.
 
 License: GPL-3.0-or-later
  On Debian systems the text is in /usr/share/common-licenses/GPL-3.
+
+License: LGPL-2.1-or-later
+ On Debian systems the text is in /usr/share/common-licenses/LGPL-2.1.
 
 License: MIT or Apache-2.0
  The MIT text is in each crate's folder; Apache-2.0 is in
