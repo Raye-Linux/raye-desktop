@@ -119,6 +119,15 @@ pub unsafe extern "C" fn raye_core_toggle_desktop(link: *const Link) {
     }
 }
 
+/// False once KWin's side of the connection is gone; `changed` was called.
+///
+/// # Safety
+/// `link` comes from raye_core_open.
+#[no_mangle]
+pub unsafe extern "C" fn raye_core_alive(link: *const Link) -> bool {
+    link.as_ref().is_some_and(|l| !l.ended())
+}
+
 /// # Safety
 /// `text` comes from this library and is freed once.
 #[no_mangle]

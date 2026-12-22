@@ -16,5 +16,6 @@ char *raye_core_rows(const RayeCore *core, const char *question);
 char *raye_core_move(const RayeCore *core, const char *question, uint32_t from, uint32_t to);
 void raye_core_act(const RayeCore *core, const char *window, uint32_t action);
 void raye_core_toggle_desktop(const RayeCore *core);
+bool raye_core_alive(const RayeCore *core);
 void raye_core_free(char *text);
 }

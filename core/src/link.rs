@@ -5,6 +5,7 @@
 
 use crate::model::Desk;
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use wayland_client::globals::{registry_queue_init, GlobalListContents};
 use wayland_client::protocol::wl_registry;
@@ -44,6 +45,7 @@ struct Shared {
 pub struct Link {
     connection: Connection,
     shared: Arc<Mutex<Shared>>,
+    ended: Arc<AtomicBool>,
 }
 
 struct State {
@@ -73,12 +75,16 @@ impl Link {
         }
         let shared = Arc::new(Mutex::new(Shared { manager: Some(manager), ..Shared::default() }));
         let mut state = State { shared: shared.clone(), changed: false };
+        let ended = Arc::new(AtomicBool::new(false));
+        let over = ended.clone();
         std::thread::Builder::new()
             .name("kwin-link".into())
             .stack_size(256 * 1024)
             .spawn(move || loop {
                 if let Err(e) = queue.blocking_dispatch(&mut state) {
                     eprintln!("raye-desktop: the link to KWin ended: {e}");
+                    over.store(true, Ordering::Release);
+                    changed();
                     break;
                 }
                 if std::mem::take(&mut state.changed) {
@@ -86,7 +92,12 @@ impl Link {
                 }
             })
             .map_err(|e| e.to_string())?;
-        Ok(Link { connection, shared })
+        Ok(Link { connection, shared, ended })
+    }
+
+    /// KWin is gone: nothing here will change any more.
+    pub fn ended(&self) -> bool {
+        self.ended.load(Ordering::Acquire)
     }
 
     pub fn with_desk<T>(&self, f: impl FnOnce(&mut Desk) -> T) -> T {

@@ -20,6 +20,10 @@ Core::Core()
                 self,
                 [self] {
                     self->m_pending = false;
+                    if (!raye_core_alive(self->m_core)) {
+                        Q_EMIT self->ended();
+                        return;
+                    }
                     Q_EMIT self->changed();
                 },
                 Qt::QueuedConnection);

@@ -245,5 +245,6 @@ void Tasks::move(int from, int to)
     const QStringList pins = Core::self()->move(question(), from, to).toVariant().toStringList();
     if (pins != m_pinned)
         Q_EMIT pinsWanted(pins);
-    refresh();
+    // the taskbars of the other screens too
+    Q_EMIT Core::self()->changed();
 }

@@ -8,6 +8,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "core.h"
 #include "shellbus.h"
 #include "stdioguard.h"
 
@@ -105,6 +106,12 @@ int main(int argc, char **argv)
         return 1;
     }
 
+    // Without KWin's window list there is no taskbar: end, and systemd starts
+    // the shell again, or Plasma's when that keeps failing.
+    if (!Core::self()->isOpen())
+        return 1;
+    QObject::connect(Core::self(), &Core::ended, &app, [] { QCoreApplication::exit(1); });
+
     // the notifications of every app come to this shell
     NotificationManager::Server::self().init();
 
@@ -113,6 +120,8 @@ int main(int argc, char **argv)
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); },
                      Qt::QueuedConnection);
     engine.loadFromModule("org.raye.desktop", "Shell");
+    // read by now; the apps started from here must not get it
+    qunsetenv("QT_WAYLAND_DISABLE_FIXED_POSITIONS");
     endSplash();
     trimHeap(app);
     return app.exec();
