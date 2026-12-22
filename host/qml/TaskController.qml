@@ -14,6 +14,24 @@ QtObject {
     property var extras: null
     readonly property int revision: rows.revision
 
+    // The buttons by place. A window can come to a button that does not move,
+    // so KWin is told again after every change, once it has settled.
+    property var places: ({})
+    function publishGeometry(i, item) { places[i] = item; settle.restart() }
+    onRevisionChanged: settle.restart()
+    readonly property Timer settle: Timer {
+        interval: 100
+        onTriggered: {
+            for (const i in controller.places) {
+                const item = controller.places[i]
+                if (!item)
+                    delete controller.places[i]
+                else if (item.visible)
+                    TaskPlaces.tell(controller.rows.windowsOf(Number(i)).map(w => w.winId), item)
+            }
+        }
+    }
+
     readonly property Tasks rows: Tasks {
         pinned: ShellSettings.taskbarPinned
         grouped: controller.grouped
