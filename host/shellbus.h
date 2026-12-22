@@ -12,6 +12,8 @@
 #include <QDBusConnection>
 #include <QDBusContext>
 #include <QObject>
+#include <QRect>
+#include <QVariant>
 #include <qqmlregistration.h>
 
 class ShellBus : public QObject
@@ -34,6 +36,9 @@ public Q_SLOTS:
 Q_SIGNALS:
     void toggle(const QString &what);
     void osd(const QString &what);
+    // a display with its own words: `value` is a percentage or a text, `screen`
+    // the one it is about (empty: the one with the focus)
+    void osdOf(const QString &icon, const QVariant &value, const QRect &screen);
 };
 
 class PlasmaShellBus : public QObject, protected QDBusContext
@@ -52,8 +57,9 @@ Q_SIGNALS:
     void launcher();
 };
 
-// The levels are read from the sound server and the power service, not from
-// the call, so what shows is what is set.
+// The levels of the sound are read from the sound server, not from the call,
+// so what shows is what is set. The arguments are those of Plasma's service:
+// a call with others is refused, and nothing shows.
 class OsdBus : public QObject
 {
     Q_OBJECT
@@ -66,9 +72,22 @@ public Q_SLOTS:
     void volumeChanged(int) { Q_EMIT asked(QStringLiteral("volume")); }
     void volumeChanged(int, int) { Q_EMIT asked(QStringLiteral("volume")); }
     void microphoneVolumeChanged(int) { Q_EMIT asked(QStringLiteral("microphone")); }
-    void brightnessChanged(int) { Q_EMIT asked(QStringLiteral("brightness")); }
-    void screenBrightnessChanged(int, int, const QString &, const QString &, int) { Q_EMIT asked(QStringLiteral("brightness")); }
+    void mediaPlayerVolumeChanged(int percent, const QString &player, const QString &icon);
+    void brightnessChanged(int percent);
+    void screenBrightnessChanged(int percent, const QString &id, const QString &label, int priority, const QRect &screen);
+    void keyboardBrightnessChanged(int percent);
+    void kbdLayoutChanged(const QString &layout);
+    void virtualDesktopChanged(const QString &name);
+    void touchpadEnabledChanged(bool on);
+    void wifiEnabledChanged(bool on);
+    void bluetoothEnabledChanged(bool on);
+    void wwanEnabledChanged(bool on);
+    void virtualKeyboardEnabledChanged(bool on);
+    void powerManagementInhibitedChanged(bool on);
+    void powerProfileChanged(const QString &profile);
+    void showText(const QString &icon, const QString &text);
 
 Q_SIGNALS:
     void asked(const QString &what);
+    void told(const QString &icon, const QVariant &value, const QRect &screen = {});
 };

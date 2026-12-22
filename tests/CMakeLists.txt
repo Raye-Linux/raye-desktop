@@ -14,6 +14,11 @@ target_include_directories(tst_plasmascript PRIVATE ../host)
 target_link_libraries(tst_plasmascript PRIVATE Qt6::Qml Qt6::Test KF6::ConfigCore)
 add_test(NAME plasmascript COMMAND tst_plasmascript)
 
+add_executable(tst_osdbus tst_osdbus.cpp ../host/shellbus.cpp ../host/shellbus.h ../host/plasmascript.cpp ../host/plasmascript.h)
+target_include_directories(tst_osdbus PRIVATE ../host)
+target_link_libraries(tst_osdbus PRIVATE Qt6::Qml Qt6::DBus Qt6::Test KF6::ConfigCore KF6::I18n)
+add_test(NAME osdbus COMMAND tst_osdbus)
+
 find_program(QMLTESTRUNNER qmltestrunner HINTS ${QT6_INSTALL_PREFIX}/${QT6_INSTALL_BINS} /usr/lib/qt6/bin REQUIRED)
 add_test(NAME shelllogic COMMAND ${QMLTESTRUNNER} -input ${CMAKE_CURRENT_SOURCE_DIR}/tst_shelllogic.qml)
 

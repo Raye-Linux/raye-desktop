@@ -280,6 +280,11 @@ Item {
             const p = desktopShell.activePanel()
             osd.show(what, p ? p.screen : null)
         }
+        function onOsdOf(icon, value, screen) {
+            const p = desktopShell.activePanel()
+            osd.tell(icon, value, desktopShell.screens.find(s => screen.width > 0 && s.virtualX === screen.x && s.virtualY === screen.y)
+                                  || (p ? p.screen : null))
+        }
     }
 
     // --- keys ----------------------------------------------------------------

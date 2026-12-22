@@ -94,8 +94,6 @@ function osdFor(what, state) {
         if (s.micMuted || !(s.micVolume > 0))
             return { icon: "microphone-sensitivity-muted", progress: false, value: 0, text: "micMuted" }
         return { icon: microphoneIcon(s.micVolume), progress: true, value: s.micVolume, text: "" }
-    case "brightness":
-        return { icon: "video-display-brightness", progress: true, value: s.brightness || 0, text: "" }
     }
     return null
 }

@@ -17,18 +17,19 @@ Window {
 
     // the session's state (quick settings' Backend.qml)
     property var system: null
-    // what the last key was about: volume, microphone, brightness
+    // what the last key was about: volume, microphone, or told: what came
+    // with the call (the brightness, a switch)
     property string what: ""
+    property var told: null
     readonly property int gap: 24
 
     readonly property Item osd: loader.item
     readonly property var place: Logic.osdLayer(ShellTokens.barEdge, gap, osd ? osd.shadowRoom : 0)
-    readonly property var shown: Logic.osdFor(what, system ? {
+    readonly property var shown: what === "told" ? told : Logic.osdFor(what, system ? {
         volume: system.volume,
         muted: system.muted,
         micVolume: system.source ? Math.round(system.source.volume / PulseAudio.NormalVolume * 100) : 0,
-        micMuted: system.micMuted,
-        brightness: system.brightness
+        micMuted: system.micMuted
     } : {})
 
     // the pill's clear room makes the gap; any more is room on the bar's side
@@ -80,6 +81,7 @@ Window {
         osd.osdMaxValue = 100
         osd.showingProgress = s.progress
         osd.osdValue = s.progress ? s.value
+                     : what === "told" ? s.text
                      : s.text === "micMuted" ? i18ndc("plasmashell", "OSD informing that the microphone is muted, keep short", "Microphone Muted")
                      : i18ndc("plasmashell", "OSD informing that the system is muted, keep short", "Audio Muted")
         osd.osdAdditionalText = ""
@@ -95,11 +97,16 @@ Window {
         }
     }
 
+    // `value`: a percentage or a text
+    function tell(icon, value, screen) {
+        const progress = typeof value === "number"
+        told = { icon: icon, progress: progress, value: progress ? value : 0, text: progress ? "" : value }
+        show("told", screen)
+    }
+
     // `screen`: the screen of the taskbar with the focus
     function show(kind, screen) {
-        if (!osd || !Logic.osdFor(kind, {}))
-            return
-        if (kind === "brightness" && !(system && system.brightnessAvailable))
+        if (!osd || !(kind === "told" ? told : Logic.osdFor(kind, {})))
             return
         if (visible && screen && popup.screen !== screen) {
             visible = false
