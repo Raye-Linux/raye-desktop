@@ -3,3 +3,6 @@ add_executable(tst_tasks tst_tasks.cpp ../host/tasks.cpp ../host/tasks.h ../host
 target_include_directories(tst_tasks PRIVATE ../host)
 target_link_libraries(tst_tasks PRIVATE core Qt6::Gui Qt6::Qml Qt6::Test KF6::Service KF6::CoreAddons)
 add_test(NAME tasks COMMAND tst_tasks)
+
+find_program(QMLTESTRUNNER qmltestrunner HINTS ${QT6_INSTALL_PREFIX}/${QT6_INSTALL_BINS} /usr/lib/qt6/bin REQUIRED)
+add_test(NAME shelllogic COMMAND ${QMLTESTRUNNER} -input ${CMAKE_CURRENT_SOURCE_DIR}/tst_shelllogic.qml)
