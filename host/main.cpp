@@ -77,6 +77,9 @@ int main(int argc, char **argv)
 {
     // apps started from here inherit these; a closed one stops Electron apps
     RayeStdio::mend();
+    // Qt pins its Wayland windows to 0,0; KWin places the taskbar's previews
+    // where this shell says
+    qputenv("QT_WAYLAND_DISABLE_FIXED_POSITIONS", "1");
     QGuiApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("raye-desktop-shell"));
     // KWin reads the interfaces it may use from this entry

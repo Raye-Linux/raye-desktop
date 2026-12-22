@@ -46,8 +46,9 @@ Window {
     // layer-shell-qt places the surface on the screen under the window's
     // position: `screen` alone (and LayerShell.Window.screen, which takes a
     // QScreen, not QML's screen info) left every taskbar on the first screen
-    x: screen ? screen.virtualX : 0
-    y: screen ? screen.virtualY : 0
+    // and what opens over a button asks this window where it is
+    x: screen ? screen.virtualX + (edge === "right" ? screen.width - width : 0) : 0
+    y: screen ? screen.virtualY + (edge === "bottom" ? screen.height - height : 0) : 0
     LayerShell.Window.layer: LayerShell.Window.LayerTop
     LayerShell.Window.anchors: edge === "top" ? (LayerShell.Window.AnchorTop | LayerShell.Window.AnchorLeft | LayerShell.Window.AnchorRight)
                              : edge === "left" ? (LayerShell.Window.AnchorLeft | LayerShell.Window.AnchorTop | LayerShell.Window.AnchorBottom)
