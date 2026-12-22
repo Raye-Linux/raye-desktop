@@ -126,6 +126,64 @@ Item {
     TrayMenu { id: trayMenu }
     function showTrayMenu(key, button) { trayMenu.ask(key, button) }
     function expectTrayMenu(key, button) { trayMenu.expect(key, button) }
+    readonly property TaskExtras taskExtras: TaskExtras {}
+
+    // --- the menus of the right button: on Start, on the bar's free space ------
+
+    readonly property bool menuOpen: (quickLinks.item && quickLinks.item.opened) || (barMenu.item && barMenu.item.opened) || false
+    Loader {
+        id: quickLinks
+        active: false
+        source: Views.url("org.raye.start", "QuickLinkMenu.qml")
+        onLoaded: item.actions = quickLinkActions
+    }
+    QtObject {
+        id: quickLinkActions
+        function launch(id) { Launcher.launch(id) }
+        function settings(page) { Launcher.openSettings(page) }
+        function search() { desktopShell.toggle("search", null) }
+        function desktop() { Launcher.invokeShortcut("kwin", "Show Desktop") }
+        function sessions() { return start.sessions() }
+        function power(action) { start.power(action) }
+    }
+    function closeFlyouts() {
+        for (const popup of [start, quick, centre, tray])
+            popup.close()
+    }
+    function openQuickLinks(panel) {
+        panel = panel || activePanel()
+        closeFlyouts()
+        quickLinks.active = true
+        if (!panel || !panel.startButton || !quickLinks.item)
+            return
+        if (quickLinks.item.opened)
+            quickLinks.item.close()
+        else
+            quickLinks.item.open(panel.startButton)
+    }
+    Loader {
+        id: barMenu
+        active: false
+        sourceComponent: PanelMenu {
+            RayeMenuItem {
+                text: i18nd("raye_shell_taskbar", "Task Manager")
+                icon.name: "utilities-system-monitor"
+                onTriggered: Launcher.launch("org.raye.taskmanager.desktop") || Launcher.launch("org.kde.plasma-systemmonitor.desktop")
+            }
+            RayeMenuSeparator {}
+            RayeMenuItem {
+                text: i18nd("raye_shell_taskbar", "Taskbar settings")
+                icon.name: "configure"
+                onTriggered: Launcher.openSettings("personalization/taskbar")
+            }
+        }
+    }
+    function openTaskbarMenu(item, x) {
+        closeFlyouts()
+        barMenu.active = true
+        barMenu.item.open(item, x)
+    }
+
     OsdPopup {
         id: osd
         system: desktopShell.system
@@ -191,6 +249,22 @@ Item {
         text: i18nd("raye_shell_start", "Open Search (second shortcut)")
         sequence: "Meta+Q"
         opens: "search"
+    }
+    GlobalShortcut {
+        name: "raye-quick-links"
+        text: i18nd("raye_shell_start", "Open the quick link menu")
+        sequence: "Meta+X"
+        onActivated: desktopShell.openQuickLinks(null)
+    }
+    GlobalShortcut {
+        name: "raye-focus-taskbar"
+        text: i18nd("raye_shell_taskbar", "Move the focus to the taskbar")
+        sequence: "Meta+T"
+        onActivated: {
+            const p = desktopShell.activePanel()
+            if (p)
+                p.takeKeys()
+        }
     }
     Key {
         name: "raye-quick-settings"

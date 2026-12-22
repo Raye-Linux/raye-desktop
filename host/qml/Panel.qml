@@ -20,7 +20,7 @@ Window {
     // Automatically hide: the surface shrinks to a strip that still gets the
     // pointer, and grows back when it comes (or a flyout opens)
     property bool pointerOn: false
-    readonly property bool popupOpen: !!shell && (shell.startOpen || shell.quickOpen || shell.centreOpen || shell.trayOpen)
+    readonly property bool popupOpen: !!shell && (keys > 0 || shell.menuOpen || shell.startOpen || shell.quickOpen || shell.centreOpen || shell.trayOpen)
     readonly property bool hidden: Logic.barHidden(ShellSettings.autoHide, pointerOn, popupOpen)
     // read as panel.<name> by the bar's rows: they belong to the window, not
     // to the inner bar item
@@ -56,7 +56,19 @@ Window {
                              : edge === "right" ? (LayerShell.Window.AnchorRight | LayerShell.Window.AnchorTop | LayerShell.Window.AnchorBottom)
                              : (LayerShell.Window.AnchorBottom | LayerShell.Window.AnchorLeft | LayerShell.Window.AnchorRight)
     LayerShell.Window.exclusionZone: Logic.exclusiveZone(ShellTokens.taskbarHeight, ShellSettings.autoHide)
-    LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityNone
+    // Win+T: takes the keys, then only holds them until a window is picked
+    // 0 none, 1 asked for, 2 has them
+    property int keys: 0
+    LayerShell.Window.keyboardInteractivity: keys === 1 ? LayerShell.Window.KeyboardInteractivityExclusive
+                                           : keys === 2 ? LayerShell.Window.KeyboardInteractivityOnDemand
+                                                        : LayerShell.Window.KeyboardInteractivityNone
+    onActiveChanged: keys = active && keys > 0 ? 2 : 0
+    function takeKeys() {
+        if (!taskBar.item)
+            return
+        keys = 1
+        taskBar.item.takeFocus()
+    }
 
     HoverHandler {
         id: hover
@@ -100,6 +112,7 @@ Window {
 
         TaskController {
             id: tasks
+            extras: panel.shell ? panel.shell.taskExtras : null
             showPins: panel.main || ShellSettings.multiDisplayApps === "all"
             grouped: !(taskBar.item && taskBar.item.labels)
         }
@@ -129,7 +142,13 @@ Window {
                     item.startClicked.connect(() => panel.shell.toggle("start", panel))
                     item.searchClicked.connect(() => panel.shell.toggle("search", panel))
                     item.taskViewClicked.connect(() => Launcher.invokeShortcut("kwin", "Overview"))
-                    item.quickLinksRequested.connect(() => panel.shell.toggle("start", panel))
+                    item.quickLinksRequested.connect(() => panel.shell.openQuickLinks(panel))
+                }
+                Binding {
+                    target: startRow.item
+                    property: "quickLinksOpen"
+                    value: panel.shell.menuOpen
+                    when: startRow.item !== null
                 }
                 Binding {
                     target: startRow.item
@@ -161,6 +180,9 @@ Window {
                     item.model = tasks.rows
                     item.controller = tasks
                     item.groupedWithStart = true
+                    item.badgeCounts = Qt.binding(() => panel.shell.taskExtras.badges)
+                    item.emptyMenuRequested.connect((x, y) => panel.shell.openTaskbarMenu(item, x))
+                    item.escaped.connect(() => panel.keys = 0)
                 }
             }
         }

@@ -13,6 +13,16 @@ Flyout {
     readonly property bool open: visible && !!frame.item && (frame.item.shown || frame.item.presenting)
     readonly property string mode: frame.item ? frame.item.mode : "start"
     property Item anchorButton: null
+    // what this PC can do: sleep, restart... and doing it; made when asked
+    function sessions() {
+        backend.asynchronous = false
+        backend.active = true
+        return backend.item ? backend.item.sessions : null
+    }
+    function power(action) {
+        if (sessions())
+            backend.item.power(action)
+    }
 
     onOutsideClicked: close()
 
