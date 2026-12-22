@@ -50,6 +50,8 @@ public:
     // the "New" menu of a FolderModel: { id, text, icon }
     Q_INVOKABLE static QVariantList newItems(QObject *menu);
     Q_INVOKABLE static void createNew(QObject *menu, const QString &id);
+    // the user's terminal, in the Desktop folder
+    Q_INVOKABLE static void openTerminal();
 
 Q_SIGNALS:
     void optionsChanged();

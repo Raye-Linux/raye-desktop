@@ -500,5 +500,6 @@ FocusScope {
         function paste() { files.paste() }
         function undo() { files.undo() }
         function createNew(id) { Desktop.createNew(files.newMenu, id) }
+        function openTerminal() { Desktop.openTerminal() }
     }
 }

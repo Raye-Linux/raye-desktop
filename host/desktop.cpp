@@ -2,6 +2,8 @@
 
 #include "desktop.h"
 
+#include <KTerminalLauncherJob>
+
 #include <QAction>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -157,4 +159,11 @@ void Desktop::createNew(QObject *menu, const QString &id)
         if (QAction *action = entries->actions().value(id.toInt(), nullptr))
             action->trigger();
     }
+}
+
+void Desktop::openTerminal()
+{
+    auto *job = new KTerminalLauncherJob(QString());
+    job->setWorkingDirectory(QStandardPaths::writableLocation(QStandardPaths::DesktopLocation));
+    job->start();
 }

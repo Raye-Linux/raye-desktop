@@ -77,6 +77,6 @@ Item {
         textFormat: Text.PlainText
         color: "#ffffff"
         style: Text.Outline
-        styleColor: Qt.rgba(0, 0, 0, 0.45)
+        styleColor: Qt.rgba(0, 0, 0, 0.7)
     }
 }
