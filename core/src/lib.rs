@@ -1,0 +1,129 @@
+//! What the Raye desktop shell knows and decides, for its Qt host.
+//!
+//! The C side is small on purpose: open, ask for the rows, act on a window.
+//! Rows and questions travel as JSON, a few hundred bytes when a window
+//! changes and nothing in between.
+
+pub mod link;
+pub mod model;
+
+use link::{Action, Link};
+use model::Query;
+use std::ffi::{c_char, c_void, CStr, CString};
+
+type Changed = extern "C" fn(*mut c_void);
+
+struct Host(Changed, *mut c_void);
+// SAFETY: the host promises (raye_desktop_core.h) that `changed` may be
+// called with `context` from any thread.
+unsafe impl Send for Host {}
+
+impl Host {
+    fn tell(&self) {
+        (self.0)(self.1)
+    }
+}
+
+/// # Safety
+/// `text` is null or a NUL-terminated string.
+unsafe fn read<'a>(text: *const c_char) -> &'a str {
+    if text.is_null() {
+        return "";
+    }
+    CStr::from_ptr(text).to_str().unwrap_or("")
+}
+
+fn give(value: &impl serde::Serialize) -> *mut c_char {
+    let json = serde_json::to_string(value).unwrap_or_else(|_| "null".into());
+    CString::new(json).unwrap_or_default().into_raw()
+}
+
+fn query(json: &str) -> Query {
+    serde_json::from_str(json).unwrap_or_else(|e| {
+        eprintln!("raye-desktop: a question the core cannot read: {e}");
+        Query::default()
+    })
+}
+
+/// Null when KWin cannot be reached; the reason goes to stderr.
+#[no_mangle]
+pub extern "C" fn raye_core_open(changed: Changed, context: *mut c_void) -> *mut Link {
+    let host = Host(changed, context);
+    match Link::open(move || host.tell()) {
+        Ok(link) => Box::into_raw(Box::new(link)),
+        Err(e) => {
+            eprintln!("raye-desktop: {e}");
+            std::ptr::null_mut()
+        }
+    }
+}
+
+/// # Safety
+/// `link` comes from raye_core_open. Free the answer with raye_core_free.
+#[no_mangle]
+pub unsafe extern "C" fn raye_core_windows(link: *const Link) -> *mut c_char {
+    let Some(link) = link.as_ref() else { return give(&()) };
+    let list: Vec<_> = link.with_desk(|d| {
+        d.shown().into_iter().map(|w| [w.id, w.app_id, w.resource_name]).collect()
+    });
+    give(&list)
+}
+
+/// # Safety
+/// `link` comes from raye_core_open, `question` is a NUL-terminated string.
+/// Free the answer with raye_core_free.
+#[no_mangle]
+pub unsafe extern "C" fn raye_core_rows(link: *const Link, question: *const c_char) -> *mut c_char {
+    let Some(link) = link.as_ref() else { return give(&()) };
+    let q = query(read(question));
+    give(&link.with_desk(|d| d.rows(&q)))
+}
+
+/// Moves a row and gives the pins in their new order.
+///
+/// # Safety
+/// As raye_core_rows.
+#[no_mangle]
+pub unsafe extern "C" fn raye_core_move(link: *const Link, question: *const c_char, from: u32, to: u32) -> *mut c_char {
+    let Some(link) = link.as_ref() else { return give(&()) };
+    let q = query(read(question));
+    give(&link.with_desk(|d| d.move_row(&q, from as usize, to as usize)))
+}
+
+/// action: 0 brings the window up, 1 minimizes it, 2 closes it.
+///
+/// # Safety
+/// `link` comes from raye_core_open, `window` is a NUL-terminated string.
+#[no_mangle]
+pub unsafe extern "C" fn raye_core_act(link: *const Link, window: *const c_char, action: u32) {
+    let action = match action {
+        0 => Action::Activate,
+        1 => Action::Minimize,
+        2 => Action::Close,
+        _ => return,
+    };
+    if let Some(link) = link.as_ref() {
+        link.act(read(window), action);
+    }
+}
+
+/// Shows the desktop, or the windows again.
+///
+/// # Safety
+/// `link` comes from raye_core_open.
+#[no_mangle]
+pub unsafe extern "C" fn raye_core_toggle_desktop(link: *const Link) {
+    if let Some(link) = link.as_ref() {
+        let on = link.with_desk(|d| d.showing_desktop);
+        link.show_desktop(!on);
+    }
+}
+
+/// # Safety
+/// `text` comes from this library and is freed once.
+#[no_mangle]
+pub unsafe extern "C" fn raye_core_free(text: *mut c_char) {
+    if !text.is_null() {
+        drop(CString::from_raw(text));
+    }
+}

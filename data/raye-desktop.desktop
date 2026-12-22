@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Exec=/usr/bin/raye-desktop-session
+TryExec=/usr/bin/raye-desktop-session
+DesktopNames=KDE
+Name=Raye Desktop (preview)
+Name[fr]=Bureau Raye (aperçu)
+Comment=Raye's own desktop, still being made
+Comment[fr]=Le bureau de Raye, encore en construction

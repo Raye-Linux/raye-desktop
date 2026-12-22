@@ -1,0 +1,19 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: raye-desktop
+Source: https://github.com/Raye-Linux
+
+Files: *
+Copyright: 2026 Raye Linux
+License: GPL-3.0-or-later
+
+Files: vendor/*
+Copyright: the authors named in each crate's Cargo.toml
+License: MIT or Apache-2.0
+Comment: Rust crates built into the shell. Each folder holds its licence texts.
+
+License: GPL-3.0-or-later
+ On Debian systems the text is in /usr/share/common-licenses/GPL-3.
+
+License: MIT or Apache-2.0
+ The MIT text is in each crate's folder; Apache-2.0 is in
+ /usr/share/common-licenses/Apache-2.0.

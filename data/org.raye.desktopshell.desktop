@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Raye Desktop
+Exec=/usr/bin/raye-desktop-shell
+NoDisplay=true
+X-KDE-Wayland-Interfaces=org_kde_plasma_window_management,org_kde_plasma_virtual_desktop_management,zkde_screencast_unstable_v1

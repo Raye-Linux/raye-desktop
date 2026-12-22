@@ -1,0 +1,204 @@
+// The Raye taskbar on one screen: Start, Search and the apps in the
+// middle (the same row as Plasma's, from the Start and taskbar applets),
+// quick settings and the clock on the right.
+import QtQuick
+import QtQuick.Window
+import org.kde.layershell as LayerShell
+import org.raye.desktop
+import org.raye.shell
+import "shelllogic.js" as Logic
+
+Window {
+    id: panel
+
+    property var shell
+    property bool main: true
+    readonly property Item startButton: startRow.item ? startRow.item.startButton : null
+    readonly property Item taskBarItem: taskBar.item
+
+    // Automatically hide: the surface shrinks to a strip that still gets the
+    // pointer, and grows back when it comes (or a flyout opens)
+    property bool pointerOn: false
+    readonly property bool popupOpen: !!shell && (shell.startOpen || shell.quickOpen || shell.centreOpen)
+    readonly property bool hidden: Logic.barHidden(ShellSettings.autoHide, pointerOn, popupOpen)
+    // read as panel.<name> by the bar's rows: they belong to the window, not
+    // to the inner bar item
+    readonly property int rightWidth: right.width + ShellTokens.edgeMargin
+    // on a side the quick settings and the clock end the column instead
+    readonly property int rightHeight: right.height + ShellTokens.edgeMargin
+    readonly property int groupWidth: (startRow.item ? startRow.item.width : 0) + (taskBar.item ? taskBar.item.rowWidth : 0)
+    // the screen edge the bar sits on ([Taskbar] Position); on a side the
+    // buttons are stacked from the top, as Windows 10 does
+    readonly property string edge: ShellTokens.barEdge
+    readonly property bool vertical: ShellTokens.barVertical
+    // centre works in both looks: in the Windows 10 one too, when chosen
+    readonly property bool centred: !vertical && ShellSettings.alignment !== "left"
+    // how thick the surface is (a strip when hidden)
+    readonly property int thickness: Logic.surfaceHeight(ShellTokens.taskbarHeight, hidden)
+
+    width: vertical ? thickness : (screen ? screen.width : 1280)
+    height: vertical ? (screen ? screen.height : 800) : thickness
+    color: "transparent"
+    flags: Qt.FramelessWindowHint
+    visible: true
+
+    LayerShell.Window.scope: "raye-panel"
+    // layer-shell-qt places the surface on the screen under the window's
+    // position: `screen` alone (and LayerShell.Window.screen, which takes a
+    // QScreen, not QML's screen info) left every taskbar on the first screen
+    x: screen ? screen.virtualX : 0
+    y: screen ? screen.virtualY : 0
+    LayerShell.Window.layer: LayerShell.Window.LayerTop
+    LayerShell.Window.anchors: edge === "top" ? (LayerShell.Window.AnchorTop | LayerShell.Window.AnchorLeft | LayerShell.Window.AnchorRight)
+                             : edge === "left" ? (LayerShell.Window.AnchorLeft | LayerShell.Window.AnchorTop | LayerShell.Window.AnchorBottom)
+                             : edge === "right" ? (LayerShell.Window.AnchorRight | LayerShell.Window.AnchorTop | LayerShell.Window.AnchorBottom)
+                             : (LayerShell.Window.AnchorBottom | LayerShell.Window.AnchorLeft | LayerShell.Window.AnchorRight)
+    LayerShell.Window.exclusionZone: Logic.exclusiveZone(ShellTokens.taskbarHeight, ShellSettings.autoHide)
+    LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityNone
+
+    HoverHandler {
+        id: hover
+        onHoveredChanged: {
+            if (hovered) { leave.stop(); panel.pointerOn = true }
+            else leave.restart()
+        }
+    }
+    // a short grace, so a pointer crossing the edge does not flicker the bar
+    Timer { id: leave; interval: 500; onTriggered: panel.pointerOn = false }
+
+    // the bar itself keeps its full height; the window clips it when hidden
+    Item {
+        id: bar
+        width: panel.vertical ? ShellTokens.taskbarHeight : parent.width
+        height: panel.vertical ? parent.height : ShellTokens.taskbarHeight
+        // against the screen edge: the window clips the rest when hidden
+        x: panel.edge === "right" ? parent.width - width : 0
+        y: panel.edge === "bottom" ? parent.height - height : 0
+        opacity: panel.hidden ? 0.01 : 1
+        Behavior on opacity { NumberAnimation { duration: ShellTokens.durationFast } }
+
+        Rectangle {
+            id: glass
+            anchors.fill: parent
+            // solid when nothing blurs what is behind
+            color: blur.active ? ShellTokens.taskbar : Qt.alpha(ShellTokens.taskbar, 1)
+            BlurBehind {
+                id: blur
+                item: glass
+            }
+            // the 1 px light line on the side that faces the screen
+            Rectangle {
+                x: panel.edge === "left" ? parent.width - width : 0
+                y: panel.edge === "top" ? parent.height - height : 0
+                width: panel.vertical ? 1 : parent.width
+                height: panel.vertical ? parent.height : 1
+                color: Qt.alpha("#ffffff", ShellTokens.taskbarDark ? 0.08 : 0.5)
+            }
+        }
+
+        TaskController {
+            id: tasks
+            showPins: panel.main || ShellSettings.multiDisplayApps === "all"
+            grouped: !(taskBar.item && taskBar.item.labels)
+        }
+
+        Grid {
+            id: group
+            objectName: "barGroup"
+            // one column on a side, else one row (never both set, so no step between)
+            columns: panel.vertical ? 1 : 100
+            x: panel.vertical ? 0
+             : panel.centred ? Math.max(ShellTokens.edgeMargin, Math.round((panel.width - panel.groupWidth) / 2))
+                             : (ShellSettings.windows10 ? 0 : ShellTokens.edgeMargin)
+            y: panel.vertical && !ShellSettings.windows10 ? ShellTokens.edgeMargin : 0
+            Behavior on x { NumberAnimation { duration: ShellTokens.durationNormal; easing: Motion.pointToPoint } }
+
+            Loader {
+                id: startRow
+                // both sizes always set: a size left undefined would keep the
+                // one the row had on the other edge (only Start would show
+                // after a live move from the bottom to a side)
+                width: panel.vertical ? bar.width : (item ? item.implicitWidth : 0)
+                height: panel.vertical ? (item ? item.implicitHeight : 0) : bar.height
+                source: Views.url("org.raye.start", "StartRow.qml")
+                onLoaded: {
+                    item.startClicked.connect(() => panel.shell.toggle("start", panel))
+                    item.searchClicked.connect(() => panel.shell.toggle("search", panel))
+                    item.taskViewClicked.connect(() => Launcher.invokeShortcut("kwin", "Overview"))
+                    item.quickLinksRequested.connect(() => panel.shell.toggle("start", panel))
+                }
+                Binding {
+                    target: startRow.item
+                    property: "expanded"
+                    value: panel.shell.startOpen
+                    when: startRow.item !== null
+                }
+                // Start or Search shows as the one that is open
+                Binding {
+                    target: startRow.item
+                    property: "mode"
+                    value: panel.shell.startMode
+                    when: startRow.item !== null
+                }
+            }
+
+            Loader {
+                id: taskBar
+                height: panel.vertical ? Math.max(ShellTokens.buttonPitch, bar.height - panel.rightHeight - group.y
+                                                  - (startRow.item ? startRow.item.height : 0) - ShellTokens.edgeMargin)
+                                       : bar.height
+                width: panel.vertical ? bar.width
+                                      : Math.max(ShellTokens.buttonPitch, panel.width - panel.rightWidth - group.x
+                                                 - (startRow.item ? startRow.item.width : 0) - ShellTokens.edgeMargin)
+                source: Views.url("org.raye.taskbar", "TaskBar.qml")
+                onLoaded: {
+                    item.model = tasks.rows
+                    item.controller = tasks
+                    item.groupedWithStart = true
+                }
+            }
+        }
+
+        // at the end of the bar: right, or at the bottom of a column
+        Grid {
+            id: right
+            objectName: "barEnd"
+            // one column on a side, else one row (never both set, so no step between)
+            columns: panel.vertical ? 1 : 100
+            verticalItemAlignment: Grid.AlignVCenter
+            horizontalItemAlignment: Grid.AlignHCenter
+            x: panel.vertical ? Math.round((bar.width - width) / 2) : bar.width - width - ShellTokens.edgeMargin
+            y: panel.vertical ? bar.height - height - ShellTokens.edgeMargin : Math.round((bar.height - height) / 2)
+            spacing: 2
+
+            Loader {
+                id: pill
+                source: Views.url("org.raye.quicksettings", "QuickPill.qml")
+                onLoaded: {
+                    item.backend = Qt.binding(() => panel.shell.system)
+                    item.clicked.connect(() => panel.shell.toggle("quick", panel))
+                }
+                Binding {
+                    target: pill.item
+                    property: "selected"
+                    value: panel.shell.quickOpen
+                    when: pill.item !== null
+                }
+            }
+
+            Loader {
+                id: clock
+                source: Views.url("org.raye.clock", "ClockButton.qml")
+                onLoaded: {
+                    item.now = Qt.binding(() => panel.shell.now)
+                    item.twentyFour = Qt.binding(() => panel.shell.twentyFour)
+                    item.showSeconds = Qt.binding(() => ShellSettings.clockShowSeconds)
+                    item.showDate = Qt.binding(() => ShellSettings.clockShowDate)
+                    item.longDate = Qt.binding(() => panel.shell.now.toLocaleDateString(Qt.locale(), Locale.LongFormat))
+                    item.unreadCount = Qt.binding(() => panel.shell.unreadCount)
+                    item.clicked.connect(() => panel.shell.toggle("centre", panel))
+                }
+            }
+        }
+    }
+}

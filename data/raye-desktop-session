@@ -1,0 +1,10 @@
+#!/bin/sh
+# The Raye Desktop (preview) session: Plasma's session with KWin, and Raye's
+# own shell in the place of plasmashell. RAYE_DESKTOP tells the two shells'
+# services which one runs; it must not outlive the session, or the next
+# Plasma sign-in would start without plasmashell.
+forget() { systemctl --user unset-environment RAYE_DESKTOP 2>/dev/null; }
+trap forget EXIT
+trap 'exit 143' HUP INT TERM
+export RAYE_DESKTOP=1
+startplasma-wayland

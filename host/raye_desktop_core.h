@@ -1,0 +1,20 @@
+// The C side of core/ (Rust): see core/src/lib.rs for what each call does.
+// `changed` may be called from any thread; every text returned is freed with
+// raye_core_free.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#pragma once
+
+#include <cstdint>
+
+extern "C" {
+struct RayeCore;
+RayeCore *raye_core_open(void (*changed)(void *), void *context);
+char *raye_core_windows(const RayeCore *core);
+char *raye_core_rows(const RayeCore *core, const char *question);
+char *raye_core_move(const RayeCore *core, const char *question, uint32_t from, uint32_t to);
+void raye_core_act(const RayeCore *core, const char *window, uint32_t action);
+void raye_core_toggle_desktop(const RayeCore *core);
+void raye_core_free(char *text);
+}

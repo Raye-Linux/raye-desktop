@@ -1,0 +1,2 @@
+usr/lib/systemd/user/raye-desktop-shell.service usr/lib/systemd/user/plasma-core.target.wants/raye-desktop-shell.service
+usr/share/raye/shell/osd/OsdItem.qml usr/share/raye/desktop/views/osd/OsdItem.qml

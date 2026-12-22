@@ -1,0 +1,5 @@
+/vendor/
+/build/
+/core/target/
+/debian/cargo-home/
+/obj-*/

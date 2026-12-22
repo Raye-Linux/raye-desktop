@@ -1,0 +1,7 @@
+[Unit]
+Description=Plasma's shell in place of a Raye Desktop shell that keeps failing
+
+[Service]
+Type=oneshot
+ExecStart=systemctl --user unset-environment RAYE_DESKTOP
+ExecStart=systemctl --user --no-block start plasma-plasmashell.service

@@ -1,0 +1,182 @@
+// The Raye desktop shell on KWin: a taskbar and a wallpaper on every screen,
+// one Start, one quick settings panel, one notification centre, the toasts
+// and the volume display.
+import QtQuick
+import QtQuick.Window
+import org.kde.notificationmanager as NotificationManager
+import org.raye.desktop
+import org.raye.shell
+
+import "shelllogic.js" as Logic
+
+Item {
+    id: desktopShell
+
+    visible: false
+
+    property date now: new Date()
+    // 12 or 24 hours: Settings' choice, else the region's own clock
+    readonly property bool twentyFour: Logic.use24h(ShellSettings.clockUse24h, Qt.locale().timeFormat(Locale.ShortFormat))
+    readonly property bool startOpen: start.open
+    readonly property string startMode: start.mode
+    readonly property bool quickOpen: quick.open
+    readonly property bool centreOpen: centre.open
+    readonly property int unreadCount: history.unreadNotificationsCount
+    // the network, volume and battery state, shared by the pill and the panel
+    readonly property var system: systemLoader.item
+
+    // one wake-up a minute, or a second when the seconds show
+    readonly property int tick: ShellSettings.clockShowSeconds ? 1000 : 60000
+    onTickChanged: clockTimer.arm()
+    Timer {
+        id: clockTimer
+        running: true
+        interval: 1000
+        onTriggered: arm()
+        function arm() {
+            desktopShell.now = new Date()
+            interval = desktopShell.tick - desktopShell.now.getTime() % desktopShell.tick + 5
+            restart()
+        }
+    }
+
+    Loader {
+        id: systemLoader
+        asynchronous: true
+        source: Views.url("org.raye.quicksettings", "Backend.qml")
+    }
+
+    NotificationManager.Notifications {
+        id: history
+        showExpired: true
+        showDismissed: true
+    }
+
+    // --- screens -------------------------------------------------------------
+
+    readonly property var screens: Logic.uniqueScreens(Qt.application.screens)
+
+    Instantiator {
+        id: panels
+        model: desktopShell.screens
+        delegate: Panel {
+            required property var modelData
+            required property int index
+            screen: modelData
+            shell: desktopShell
+            main: index === 0
+        }
+    }
+    Instantiator {
+        model: desktopShell.screens
+        delegate: Wallpaper {
+            required property var modelData
+            required property int index
+            screen: modelData
+            screenIndex: index
+        }
+    }
+
+    // the taskbar on the screen in use
+    function activePanel() {
+        const s = ActiveOutput.screen()
+        for (let i = 0; i < panels.count; ++i) {
+            const p = panels.objectAt(i)
+            if (p && p.screen && s && p.screen.name === s.name)
+                return p
+        }
+        return panels.count > 0 ? panels.objectAt(0) : null
+    }
+
+    StartPopup { id: start }
+    QuickPopup {
+        id: quick
+        system: desktopShell.system
+    }
+    CentrePopup {
+        id: centre
+        now: desktopShell.now
+        badgeModel: history
+    }
+    Toasts {
+        centreOpen: centre.open
+        doNotDisturb: centre.doNotDisturb
+    }
+    OsdPopup {
+        id: osd
+        system: desktopShell.system
+    }
+
+    function toggle(what, panel) {
+        panel = panel || activePanel()
+        const popups = { start: start, search: start, quick: quick, centre: centre }
+        const popup = popups[what]
+        if (!popup)
+            return
+        for (const other of [start, quick, centre]) {
+            if (other !== popup)
+                other.close()
+        }
+        if (panel)
+            popup.screen = panel.screen
+        if (popup === start)
+            start.toggle(what, panel ? panel.startButton : null)
+        else
+            popup.toggle()
+    }
+
+    Connections {
+        target: ShellBus
+        function onToggle(what) { desktopShell.toggle(what, null) }
+        function onOsd(what) {
+            const p = desktopShell.activePanel()
+            osd.show(what, p ? p.screen : null)
+        }
+    }
+
+    // --- keys ----------------------------------------------------------------
+    // The same actions, under the same names, as on Plasma: a key changed in
+    // Settings works in both desktops.
+    component Key: GlobalShortcut {
+        property string opens
+        onActivated: desktopShell.toggle(opens, null)
+    }
+    Key {
+        name: "raye-start"
+        text: i18nd("raye_shell_start", "Open Start")
+        sequence: "Ctrl+Esc"
+        opens: "start"
+    }
+    Key {
+        name: "raye-search"
+        text: i18nd("raye_shell_start", "Open Search")
+        sequence: "Meta+S"
+        opens: "search"
+    }
+    Key {
+        name: "raye-search-q"
+        text: i18nd("raye_shell_start", "Open Search (second shortcut)")
+        sequence: "Meta+Q"
+        opens: "search"
+    }
+    Key {
+        name: "raye-quick-settings"
+        text: i18nd("raye_shell_quicksettings", "Open quick settings")
+        sequence: "Meta+A"
+        opens: "quick"
+    }
+    Instantiator {
+        model: 9
+        delegate: GlobalShortcut {
+            required property int index
+            name: "activate task manager entry " + (index + 1)
+            text: i18nd("plasmashell", "Activate Task Manager Entry %1", index + 1)
+            sequence: "Meta+" + (index + 1)
+            onActivated: {
+                const p = desktopShell.activePanel()
+                if (p && p.taskBarItem)
+                    p.taskBarItem.activateTaskAtIndex(index)
+            }
+        }
+    }
+}

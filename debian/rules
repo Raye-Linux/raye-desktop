@@ -1,0 +1,25 @@
+#!/usr/bin/make -f
+# The crates are not kept in git: tools/vendor.sh puts them in vendor/
+# before the build, and cargo never reaches the network (--frozen).
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+export QT_QPA_PLATFORM = offscreen
+export CTEST_NO_TESTS_ACTION = error
+export CARGO_HOME = $(CURDIR)/debian/cargo-home
+
+%:
+	dh $@ --buildsystem=cmake+ninja
+
+override_dh_auto_configure:
+	test -d vendor || { echo "vendor/ is missing: run tools/vendor.sh"; exit 1; }
+	mkdir -p $(CARGO_HOME)
+	printf '%s\n' '[source.crates-io]' 'replace-with = "vendored"' \
+		'[source.vendored]' 'directory = "$(CURDIR)/vendor"' \
+		'[net]' 'offline = true' >$(CARGO_HOME)/config.toml
+	dh_auto_configure -- -DCARGO_FLAGS=--frozen \
+		-DBUILD_TESTING=$(if $(filter nocheck,$(DEB_BUILD_OPTIONS)),OFF,ON)
+
+override_dh_clean:
+	dh_clean -Xvendor/ debian/cargo-home/
+
+# started by plasma-core.target, never enabled by hand
+override_dh_installsystemduser:
