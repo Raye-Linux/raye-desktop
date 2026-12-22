@@ -272,7 +272,7 @@ Item {
     Key {
         name: "activate application launcher"
         text: i18nd("plasmashell", "Activate Application Launcher")
-        sequence: "Meta"
+        sequence: "Meta; Alt+F1"
         opens: "start"
     }
     Key {

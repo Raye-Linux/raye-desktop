@@ -86,7 +86,6 @@ int main(int argc, char **argv)
     // The name the keys are kept under: the same keys in both desktops, with
     // the user's own changes, and neither desktop keeps one from the other
     app.setApplicationName(QStringLiteral("plasmashell"));
-    app.setApplicationDisplayName(QStringLiteral("Raye Desktop"));
     // KWin reads the interfaces it may use from this entry
     app.setDesktopFileName(QStringLiteral("org.raye.desktopshell"));
     app.setQuitOnLastWindowClosed(false);

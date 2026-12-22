@@ -28,7 +28,7 @@ Rules-Requires-Root: no
 
 Package: raye-desktop-preview
 Architecture: any
-Depends: raye-shell,
+Depends: raye-shell (>= 1.1.0~),
          kwin-wayland,
          plasma-desktop (>= 4:6.6),
          plasma-workspace (>= 4:6.6),
