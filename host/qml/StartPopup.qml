@@ -12,7 +12,9 @@ Flyout {
     content: frame.item
     readonly property bool open: visible && !!frame.item && (frame.item.shown || frame.item.presenting)
     readonly property string mode: frame.item ? frame.item.mode : "start"
-    property Item anchorButton: null
+    // where the Start button was when Start was opened: { x, y, width, height }
+    // on the desktop. Nothing says that it moved with its bar.
+    property var button: null
     // what this PC can do: sleep, restart... and doing it; made when asked
     function sessions() {
         backend.asynchronous = false
@@ -62,13 +64,12 @@ Flyout {
             const edge = ShellTokens.barEdge
             if (edge === "bottom" || !frame.item)
                 return null
-            const b = popup.anchorButton
-            const g = b ? b.mapToGlobal(0, 0) : Qt.point(0, 0)
+            const b = popup.button || Qt.rect(0, 0, 0, 0)
             const t = ShellTokens.taskbarHeight
             // this window starts where the bar ends
             const ox = (popup.screen ? popup.screen.virtualX : 0) + (edge === "left" ? t : 0)
             const oy = (popup.screen ? popup.screen.virtualY : 0) + (edge === "top" ? t : 0)
-            const button = { x: g.x - ox, y: g.y - oy, width: b ? b.width : 0, height: b ? b.height : 0 }
+            const button = { x: b.x - ox, y: b.y - oy, width: b.width, height: b.height }
             const centred = edge === "top" && !ShellSettings.windows10 && ShellSettings.alignment !== "left"
             const gap = ShellSettings.windows10 ? 0 : ShellTokens.flyoutGap
             return BarEdge.place(edge, { x: 0, y: 0, width: popup.width, height: popup.height }, 0, gap,
@@ -80,8 +81,8 @@ Flyout {
                 return edgePlace.x
             const w = frame.item ? frame.item.width : 0
             if (ShellSettings.windows10 || ShellSettings.alignment === "left") {
-                const b = popup.anchorButton
-                return b ? Math.max(0, b.mapToGlobal(0, 0).x - (popup.screen ? popup.screen.virtualX : 0)) : ShellTokens.edgeMargin
+                const b = popup.button
+                return b ? Math.max(0, b.x - (popup.screen ? popup.screen.virtualX : 0)) : ShellTokens.edgeMargin
             }
             return Math.round((popup.width - w) / 2)
         }
@@ -89,9 +90,10 @@ Flyout {
                      : popup.height - (frame.item ? frame.item.height : 0) - (ShellSettings.windows10 ? 0 : ShellTokens.flyoutGap)
     }
 
-    function show(mode, button) {
+    function show(mode, item) {
         backend.active = true
-        anchorButton = button || null
+        const at = item ? item.mapToGlobal(0, 0) : null
+        button = at ? Qt.rect(at.x, at.y, item.width, item.height) : null
         const f = frame.item
         if (!f)
             return
