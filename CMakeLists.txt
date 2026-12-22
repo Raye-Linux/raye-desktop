@@ -37,7 +37,7 @@ add_dependencies(core core_build)
 
 set(QT_QML_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/qml")
 set(_qml Shell.qml Panel.qml Wallpaper.qml Flyout.qml TaskController.qml StartPopup.qml
-    QuickPopup.qml CentrePopup.qml Toasts.qml OsdPopup.qml shelllogic.js)
+    QuickPopup.qml CentrePopup.qml OsdPopup.qml shelllogic.js)
 set(_qml_files "")
 foreach(_file IN LISTS _qml)
     set_source_files_properties(host/qml/${_file} PROPERTIES QT_RESOURCE_ALIAS ${_file})

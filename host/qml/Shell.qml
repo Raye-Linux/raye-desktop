@@ -98,9 +98,24 @@ Item {
         now: desktopShell.now
         badgeModel: history
     }
-    Toasts {
-        centreOpen: centre.open
-        doNotDisturb: centre.doNotDisturb
+    // The clock applet's own pop-ups, on the first screen. After the quick
+    // settings: opened the other way round, plasma-pa does not tell them
+    // which speaker is in use, and the volume is missing from the taskbar.
+    Loader {
+        id: toasts
+        active: systemLoader.status === Loader.Ready || systemLoader.status === Loader.Error
+        readonly property var panel: panels.count > 0 ? panels.objectAt(0) : null
+        source: Views.url("org.raye.clock", "toasts/Toasts.qml")
+        onLoaded: {
+            item.screenGeometry = Qt.binding(() => {
+                const s = panel ? panel.screen : null
+                return s ? Qt.rect(s.virtualX, s.virtualY, s.width, s.height) : Qt.rect(0, 0, 0, 0)
+            })
+            item.panelTop = Qt.binding(() => panel ? panel.y : 0)
+            item.centreOpen = Qt.binding(() => centre.open)
+            item.doNotDisturb = Qt.binding(() => centre.doNotDisturb)
+            item.window = Qt.binding(() => panel)
+        }
     }
     OsdPopup {
         id: osd
