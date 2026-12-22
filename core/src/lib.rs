@@ -98,6 +98,17 @@ pub unsafe extern "C" fn raye_core_move(link: *const Link, question: *const c_ch
     give(&link.with_desk(|d| d.move_row(&q, from as usize, to as usize)))
 }
 
+/// The screens, as a list of [x, y, width, height].
+///
+/// # Safety
+/// As raye_core_rows.
+#[no_mangle]
+pub unsafe extern "C" fn raye_core_screens(link: *const Link, screens: *const c_char) {
+    if let (Some(link), Ok(screens)) = (link.as_ref(), serde_json::from_str(read(screens))) {
+        link.with_desk(|d| d.set_screens(screens));
+    }
+}
+
 /// action: 0 brings the window up, 1 minimizes it, 2 closes it.
 ///
 /// # Safety

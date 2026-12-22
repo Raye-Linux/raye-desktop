@@ -10,6 +10,7 @@
 #include <QAbstractListModel>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QRect>
 #include <QStringList>
 #include <QUrl>
 #include <QVariantList>
@@ -22,6 +23,8 @@ class Tasks : public QAbstractListModel
     Q_PROPERTY(QStringList pinned READ pinned WRITE setPinned NOTIFY questionChanged)
     Q_PROPERTY(bool grouped READ grouped WRITE setGrouped NOTIFY questionChanged)
     Q_PROPERTY(bool showPins READ showPins WRITE setShowPins NOTIFY questionChanged)
+    // only the windows of this screen; empty: of every screen
+    Q_PROPERTY(QRect onlyScreen READ onlyScreen WRITE setOnlyScreen NOTIFY questionChanged)
     Q_PROPERTY(int count READ rowCount NOTIFY revisionChanged)
     // goes up with every change, for bindings on the functions below
     Q_PROPERTY(int revision READ revision NOTIFY revisionChanged)
@@ -45,6 +48,8 @@ public:
     void setGrouped(bool grouped);
     bool showPins() const { return m_showPins; }
     void setShowPins(bool show);
+    QRect onlyScreen() const { return m_onlyScreen; }
+    void setOnlyScreen(const QRect &screen);
     int revision() const { return m_revision; }
 
     // new rows in place of the old ones, moving and changing as few as possible
@@ -85,5 +90,6 @@ private:
     QStringList m_pinned;
     bool m_grouped = true;
     bool m_showPins = true;
+    QRect m_onlyScreen;
     int m_revision = 0;
 };

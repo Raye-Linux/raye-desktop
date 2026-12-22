@@ -9,6 +9,7 @@ QtObject {
 
     property bool grouped: true
     property bool showPins: true
+    property rect onlyScreen
     // TaskExtras, one for every taskbar
     property var extras: null
     readonly property int revision: rows.revision
@@ -17,6 +18,7 @@ QtObject {
         pinned: ShellSettings.taskbarPinned
         grouped: controller.grouped
         showPins: controller.showPins
+        onlyScreen: controller.onlyScreen
         onPinsWanted: pins => ShellSettings.taskbarPinned = pins
     }
 

@@ -21,8 +21,22 @@ pub struct Window {
     pub desktops: Vec<String>,
     /// A dialog's main window.
     pub parent: Option<String>,
+    /// Its middle, in the coordinates of the screens.
+    pub centre: (i32, i32),
+    /// The screen it is on, as Desk::screens has them.
+    pub screen: usize,
     /// KWin has sent everything it knows about it.
     pub ready: bool,
+}
+
+/// x, y, width, height
+pub type Rect = [i32; 4];
+
+/// The screen a point is on, else the nearest one.
+fn screen_at(screens: &[Rect], (x, y): (i32, i32)) -> usize {
+    let away = |v: i32, from: i32, size: i32| i64::from((from - v).max(v - (from + size - 1)).max(0));
+    let distance = |r: &Rect| away(x, r[0], r[2]).pow(2) + away(y, r[1], r[3]).pow(2);
+    (0..screens.len()).min_by_key(|&i| distance(&screens[i])).unwrap_or(0)
 }
 
 /// The desktop entry a window belongs to, found by the host (KService).
@@ -41,6 +55,8 @@ pub struct Query {
     /// One button per app, not per window.
     pub grouped: bool,
     pub show_pins: bool,
+    /// Only the windows of this screen; none given: of every screen.
+    pub screen: Option<Rect>,
     /// By window id for open windows, by desktop id for pins.
     pub apps: HashMap<String, App>,
 }
@@ -86,6 +102,7 @@ pub struct Desk {
     next: u64,
     pub current_desktop: String,
     pub showing_desktop: bool,
+    screens: Vec<Rect>,
 }
 
 impl Desk {
@@ -120,6 +137,22 @@ impl Desk {
             at = parent;
         }
         at
+    }
+
+    pub fn set_screens(&mut self, screens: Vec<Rect>) {
+        self.screens = screens;
+        for w in self.windows.values_mut() {
+            w.screen = screen_at(&self.screens, w.centre);
+        }
+    }
+
+    /// True when it went to another screen: the only thing about a window's
+    /// place a taskbar shows, and it comes at every frame of a move.
+    pub fn place(&mut self, id: &str, centre: (i32, i32)) -> bool {
+        let screen = screen_at(&self.screens, centre);
+        let w = self.window_mut(id);
+        w.centre = centre;
+        std::mem::replace(&mut w.screen, screen) != screen
     }
 
     fn is_here(&self, window: &Window) -> bool {
@@ -165,7 +198,9 @@ impl Desk {
                 groups.push(Group { key, app: app.clone(), pinned: true, class: String::new(), windows: Vec::new() });
             }
         }
-        for w in self.shown() {
+        // a screen just unplugged is no reason to hide every window
+        let screen = query.screen.and_then(|s| self.screens.iter().position(|r| *r == s));
+        for w in self.shown().into_iter().filter(|w| screen.is_none_or(|s| w.screen == s)) {
             let app = query.apps.get(&w.id).cloned().unwrap_or_default();
             let key = match (app.id.as_str(), w.app_id.as_str()) {
                 ("", "") => w.id.clone(),
@@ -284,7 +319,7 @@ mod tests {
         let pinned: Vec<String> = pins.iter().map(|p| format!("{p}.desktop")).collect();
         let mut apps: HashMap<String, App> = pins.iter().map(|p| (format!("{p}.desktop"), app(p))).collect();
         apps.extend(windows.iter().map(|(id, class)| ((*id).to_owned(), app(class))));
-        Query { pinned, grouped: true, show_pins: true, apps }
+        Query { pinned, grouped: true, show_pins: true, apps, ..Query::default() }
     }
 
     fn keys(rows: &[Row]) -> Vec<&str> {
@@ -353,6 +388,25 @@ mod tests {
         d.window_mut("1").desktops = vec!["one".into()];
         d.window_mut("2").desktops = vec!["two".into()];
         assert_eq!(keys(&d.rows(&query(&[], &w))), ["a", "c"]);
+    }
+
+    #[test]
+    fn a_taskbar_can_show_the_windows_of_its_screen_only() {
+        let w = [("1", "a"), ("2", "b"), ("3", "c")];
+        let (left, right) = ([0, 0, 1280, 800], [1280, 0, 1920, 1080]);
+        let mut d = desk(&w);
+        d.place("2", (1500, 300)); // before the screens are known
+        d.set_screens(vec![left, right]);
+        assert!(!d.place("1", (100, 100)));
+        assert!(d.place("3", (4000, 500))); // past every screen: the nearest
+        let mut q = query(&["web"], &w);
+        assert_eq!(keys(&d.rows(&q)), ["web", "a", "b", "c"]);
+        q.screen = Some(right);
+        assert_eq!(keys(&d.rows(&q)), ["web", "b", "c"]);
+        assert!(d.place("2", (1279, 300)) && !d.place("2", (1200, 300)));
+        assert_eq!(keys(&d.rows(&q)), ["web", "c"]);
+        q.screen = Some([9, 9, 9, 9]);
+        assert_eq!(keys(&d.rows(&q)), ["web", "a", "b", "c"]);
     }
 
     #[test]

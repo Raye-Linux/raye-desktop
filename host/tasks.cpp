@@ -86,6 +86,14 @@ void Tasks::setShowPins(bool show)
     Q_EMIT questionChanged();
 }
 
+void Tasks::setOnlyScreen(const QRect &screen)
+{
+    if (m_onlyScreen == screen)
+        return;
+    m_onlyScreen = screen;
+    Q_EMIT questionChanged();
+}
+
 QByteArray Tasks::question()
 {
     QJsonObject apps;
@@ -101,6 +109,7 @@ QByteArray Tasks::question()
     return QJsonDocument(QJsonObject{{"pinned"_L1, QJsonArray::fromStringList(m_pinned)},
                                      {"grouped"_L1, m_grouped},
                                      {"show_pins"_L1, m_showPins},
+                                     {"screen"_L1, m_onlyScreen.isEmpty() ? QJsonValue() : QJsonValue(Core::rect(m_onlyScreen))},
                                      {"apps"_L1, apps}})
         .toJson(QJsonDocument::Compact);
 }

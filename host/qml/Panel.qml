@@ -95,13 +95,22 @@ Window {
             id: glass
             anchors.fill: parent
             // solid when nothing blurs what is behind
-            color: blur.active ? ShellTokens.taskbar : Qt.alpha(ShellTokens.taskbar, 1)
+            color: shade.item ? "transparent" : blur.active ? ShellTokens.taskbar : Qt.alpha(ShellTokens.taskbar, 1)
             BlurBehind {
                 id: blur
                 item: glass
             }
+            // what the look paints it with, when this raye-shell has it
+            Loader {
+                id: shade
+                anchors.fill: parent
+                sourceComponent: Qt.createComponent("org.raye.shell", "BarBackground")
+                Binding { target: shade.item; property: "edge"; value: panel.edge; when: shade.item !== null }
+                Binding { target: shade.item; property: "frosted"; value: blur.active; when: shade.item !== null }
+            }
             // the 1 px light line on the side that faces the screen
             Rectangle {
+                visible: ShellTokens.windows7 !== true // it has its own
                 x: panel.edge === "left" ? parent.width - width : 0
                 y: panel.edge === "top" ? parent.height - height : 0
                 width: panel.vertical ? 1 : parent.width
@@ -114,6 +123,9 @@ Window {
             id: tasks
             extras: panel.shell ? panel.shell.taskExtras : null
             showPins: panel.main || ShellSettings.multiDisplayApps === "all"
+            // "Where the window is open", and the main taskbar has them all or not
+            onlyScreen: panel.screen && (ShellSettings.multiDisplayApps === "open" || (ShellSettings.multiDisplayApps === "main-and-open" && !panel.main))
+                        ? Qt.rect(panel.screen.virtualX, panel.screen.virtualY, panel.screen.width, panel.screen.height) : Qt.rect(0, 0, 0, 0)
             grouped: !(taskBar.item && taskBar.item.labels)
         }
 

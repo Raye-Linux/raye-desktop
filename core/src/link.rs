@@ -159,9 +159,11 @@ impl Dispatch<PlasmaWindow, String> for State {
             state.changed = true;
             return;
         }
-        // where a window is does not matter to the taskbar: while one is
-        // dragged this comes at every frame
-        if matches!(event, window::Event::Geometry { .. } | window::Event::ClientGeometry { .. }) {
+        // while a window is dragged this comes at every frame
+        if let window::Event::Geometry { x, y, width, height } = event {
+            let centre = (x + (width / 2) as i32, y + (height / 2) as i32);
+            let moved = shared.desk.place(id, centre);
+            state.changed |= moved && shared.desk.window(id).is_some_and(|w| w.ready);
             return;
         }
         let w = shared.desk.window_mut(id);

@@ -7,8 +7,10 @@
 #include "raye_desktop_core.h"
 
 #include <QByteArray>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QObject>
+#include <QRect>
 
 #include <atomic>
 
@@ -29,6 +31,8 @@ public:
         return take(raye_core_move(m_core, question.constData(), uint32_t(from), uint32_t(to)));
     }
     void act(const QString &window, Action action) const { raye_core_act(m_core, window.toUtf8().constData(), action); }
+    // a screen as the core has it
+    static QJsonArray rect(const QRect &r) { return {r.x(), r.y(), r.width(), r.height()}; }
     void toggleDesktop() const { raye_core_toggle_desktop(m_core); }
 
 Q_SIGNALS:
@@ -38,6 +42,7 @@ Q_SIGNALS:
 
 private:
     Core();
+    void tellScreens();
     static QJsonDocument take(char *text);
 
     // several batches of events before the GUI thread gets to them: one rebuild
