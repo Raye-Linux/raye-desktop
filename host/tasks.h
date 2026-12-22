@@ -11,6 +11,7 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QStringList>
+#include <QUrl>
 #include <QVariantList>
 #include <qqmlregistration.h>
 
@@ -59,6 +60,9 @@ public:
     Q_INVOKABLE QString desktopId(int row) const;
     Q_INVOKABLE QVariantList windowsOf(int row) const;
     Q_INVOKABLE qint64 pidOf(int row) const;
+    // { appId, appName, pids }: whose sound it is
+    Q_INVOKABLE QVariantMap task(int row) const;
+    Q_INVOKABLE void openUrls(int row, const QList<QUrl> &urls);
     Q_INVOKABLE bool isPinned(int row) const;
     Q_INVOKABLE void togglePin(int row);
     Q_INVOKABLE void move(int from, int to);

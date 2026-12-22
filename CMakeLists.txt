@@ -19,7 +19,7 @@ include(KDECMakeSettings)
 include(KDECompilerSettings NO_POLICY_SCOPE)
 
 find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Core Gui Widgets Qml Quick DBus Test)
-find_package(KF6 ${KF6_MIN_VERSION} REQUIRED COMPONENTS Config CoreAddons I18n Service WindowSystem)
+find_package(KF6 ${KF6_MIN_VERSION} REQUIRED COMPONENTS Config CoreAddons I18n KIO Service WindowSystem)
 find_package(LibNotificationManager ${PLASMA_MIN_VERSION} REQUIRED)
 
 set(CORE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/core)
@@ -37,7 +37,7 @@ set_target_properties(core PROPERTIES IMPORTED_LOCATION ${CORE_LIB})
 add_dependencies(core core_build)
 
 set(QT_QML_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/qml")
-set(_qml Shell.qml Panel.qml Wallpaper.qml Flyout.qml TaskController.qml StartPopup.qml
+set(_qml Shell.qml Panel.qml Wallpaper.qml Flyout.qml TaskController.qml TaskExtras.qml StartPopup.qml
     QuickPopup.qml CentrePopup.qml OsdPopup.qml TrayButton.qml TrayIcon.qml TrayPopup.qml TrayMenu.qml
     DesktopIcons.qml DesktopIcon.qml shelllogic.js)
 set(_qml_files "")
@@ -59,7 +59,7 @@ qt_add_qml_module(raye-desktop-shell
     QML_FILES ${_qml_files})
 target_link_libraries(raye-desktop-shell PRIVATE core
     Qt6::Gui Qt6::Widgets Qt6::Qml Qt6::Quick Qt6::DBus
-    KF6::ConfigCore KF6::CoreAddons KF6::I18n KF6::I18nQml KF6::Service KF6::WindowSystem
+    KF6::ConfigCore KF6::CoreAddons KF6::I18n KF6::I18nQml KF6::KIOGui KF6::Service KF6::WindowSystem
     PW::LibNotificationManager)
 install(TARGETS raye-desktop-shell ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
 

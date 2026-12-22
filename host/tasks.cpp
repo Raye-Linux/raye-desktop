@@ -4,6 +4,8 @@
 
 #include "core.h"
 
+#include <KIO/ApplicationLauncherJob>
+#include <KService>
 #include <KSycoca>
 
 #include <algorithm>
@@ -211,6 +213,29 @@ void Tasks::close(int i)
 
 QString Tasks::desktopId(int i) const { return row(i).value("desktopId"_L1).toString(); }
 qint64 Tasks::pidOf(int i) const { return windows(i).at(0)["pid"_L1].toInteger(); }
+
+QVariantMap Tasks::task(int i) const
+{
+    QVariantList pids;
+    const QJsonArray all = windows(i);
+    for (const QJsonValue &w : all) {
+        const qint64 pid = w["pid"_L1].toInteger();
+        if (pid > 0 && !pids.contains(pid))
+            pids.append(pid);
+    }
+    return {{u"appId"_s, row(i).value("appId"_L1).toString()}, {u"appName"_s, row(i).value("appName"_L1).toString()}, {u"pids"_s, pids}};
+}
+
+void Tasks::openUrls(int i, const QList<QUrl> &urls)
+{
+    const KService::Ptr app = KService::serviceByStorageId(desktopId(i));
+    if (!app || urls.isEmpty())
+        return;
+    auto *job = new KIO::ApplicationLauncherJob(app);
+    job->setUrls(urls);
+    job->start();
+}
+
 bool Tasks::isPinned(int i) const { return row(i).value("pinned"_L1).toBool(); }
 
 QVariantList Tasks::windowsOf(int i) const

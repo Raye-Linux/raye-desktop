@@ -9,6 +9,8 @@ QtObject {
 
     property bool grouped: true
     property bool showPins: true
+    // TaskExtras, one for every taskbar
+    property var extras: null
     readonly property int revision: rows.revision
 
     readonly property Tasks rows: Tasks {
@@ -41,6 +43,11 @@ QtObject {
         if (pid > 1 && ShellSettings.endTask)
             Launcher.endProcess(pid)
     }
-    // dropping files on a button: not in the preview yet
-    function openUrls(i, urls) {}
+    // files dropped on a button
+    function openUrls(i, urls) { rows.openUrls(i, urls) }
+
+    readonly property int audioRevision: extras ? extras.audioRevision : 0
+    function audioOf(i) { return extras ? extras.audioOf(rows.task(i)) : null }
+    function setVolume(i, percent) { if (extras) extras.setVolume(rows.task(i), percent) }
+    function toggleMute(i) { if (extras) extras.toggleMute(rows.task(i)) }
 }
