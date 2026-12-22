@@ -45,4 +45,11 @@ TestCase {
         compare(Logic.focusRemaining(new Date(now.getTime() + 1500), now), 2)
         compare(Logic.focusRemaining(new Date(NaN), now), 0)
     }
+
+    function test_trayIconsAskingForAttentionAreOnTheBar() {
+        const items = [{ key: "a", attention: false }, { key: "b", attention: true }]
+        compare(Logic.trayOnBar(items).map(i => i.key), ["b"])
+        compare(Logic.trayInFlyout(items).map(i => i.key), ["a"])
+        compare(Logic.trayOnBar([]).length, 0)
+    }
 }

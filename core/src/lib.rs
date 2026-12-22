@@ -6,9 +6,12 @@
 
 pub mod link;
 pub mod model;
+pub mod tray;
+pub mod tray_model;
 
 use link::{Action, Link};
 use model::Query;
+use tray::{Ask, Tray};
 use std::ffi::{c_char, c_void, CStr, CString};
 
 type Changed = extern "C" fn(*mut c_void);
@@ -17,6 +20,9 @@ struct Host(Changed, *mut c_void);
 // SAFETY: the host promises (raye_desktop_core.h) that `changed` may be
 // called with `context` from any thread.
 unsafe impl Send for Host {}
+
+// SAFETY: as above; the call takes nothing but the context.
+unsafe impl Sync for Host {}
 
 impl Host {
     fn tell(&self) {
@@ -126,6 +132,57 @@ pub unsafe extern "C" fn raye_core_toggle_desktop(link: *const Link) {
 #[no_mangle]
 pub unsafe extern "C" fn raye_core_alive(link: *const Link) -> bool {
     link.as_ref().is_some_and(|l| !l.ended())
+}
+
+/// The tray, on a D-Bus connection and a thread of its own.
+#[no_mangle]
+pub extern "C" fn raye_tray_open(changed: Changed, context: *mut c_void) -> *mut Tray {
+    let host = Host(changed, context);
+    match Tray::open(move || host.tell()) {
+        Ok(tray) => Box::into_raw(Box::new(tray)),
+        Err(e) => {
+            eprintln!("raye-desktop: no tray: {e}");
+            std::ptr::null_mut()
+        }
+    }
+}
+
+/// # Safety
+/// `tray` comes from raye_tray_open. Free the answer with raye_core_free.
+#[no_mangle]
+pub unsafe extern "C" fn raye_tray_items(tray: *const Tray) -> *mut c_char {
+    let Some(tray) = tray.as_ref() else { return give(&()) };
+    give(&tray.items())
+}
+
+/// The last menu asked for; its serial tells a new one.
+///
+/// # Safety
+/// As raye_tray_items.
+#[no_mangle]
+pub unsafe extern "C" fn raye_tray_menu(tray: *const Tray) -> *mut c_char {
+    let Some(tray) = tray.as_ref() else { return give(&()) };
+    give(&tray.menu())
+}
+
+/// what: 0 activate (a, b: where; token: xdg-activation), 1 the second action
+/// (a, b), 2 scroll (a: how far), 3 the menu (a: 0 or a submenu's row),
+/// 4 click a row (a).
+///
+/// # Safety
+/// `tray` comes from raye_tray_open, `key` and `token` are NUL-terminated.
+#[no_mangle]
+pub unsafe extern "C" fn raye_tray_ask(tray: *const Tray, what: u32, key: *const c_char, a: i32, b: i32, token: *const c_char) {
+    let Some(tray) = tray.as_ref() else { return };
+    let key = read(key).to_owned();
+    tray.ask(match what {
+        0 => Ask::Activate { key, x: a, y: b, token: read(token).to_owned() },
+        1 => Ask::Secondary { key, x: a, y: b },
+        2 => Ask::Scroll { key, delta: a },
+        3 => Ask::Menu { key, parent: a },
+        4 => Ask::Click { key, row: a },
+        _ => return,
+    });
 }
 
 /// # Safety

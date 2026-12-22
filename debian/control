@@ -5,11 +5,13 @@ Maintainer: techoraye <190692880+techoraye@users.noreply.github.com>
 Build-Depends: debhelper-compat (= 13),
                cargo,
                cmake,
+               dbus-daemon <!nocheck>,
                extra-cmake-modules,
                libkf6config-dev,
                libkf6coreaddons-dev,
                libkf6i18n-dev,
                libkf6service-dev,
+               libkf6windowsystem-dev,
                ninja-build,
                pkgconf,
                plasma-workspace-dev,
@@ -33,7 +35,7 @@ Depends: raye-shell,
 Breaks: plasma-workspace (>= 4:6.7~)
 Description: Raye's own desktop (preview)
  A second Raye session at sign-in, "Raye Desktop (preview)": the KWin
- window manager with Raye's own shell in the place of Plasma's. The
+ window manager with Raye's own shell. The
  taskbar, Start, quick settings, clock and notifications are those of
  raye-shell. The usual Raye session stays the default and is not changed.
  .

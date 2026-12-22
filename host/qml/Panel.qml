@@ -15,11 +15,12 @@ Window {
     property bool main: true
     readonly property Item startButton: startRow.item ? startRow.item.startButton : null
     readonly property Item taskBarItem: taskBar.item
+    property Item trayArrow: null
 
     // Automatically hide: the surface shrinks to a strip that still gets the
     // pointer, and grows back when it comes (or a flyout opens)
     property bool pointerOn: false
-    readonly property bool popupOpen: !!shell && (shell.startOpen || shell.quickOpen || shell.centreOpen)
+    readonly property bool popupOpen: !!shell && (shell.startOpen || shell.quickOpen || shell.centreOpen || shell.trayOpen)
     readonly property bool hidden: Logic.barHidden(ShellSettings.autoHide, pointerOn, popupOpen)
     // read as panel.<name> by the bar's rows: they belong to the window, not
     // to the inner bar item
@@ -175,6 +176,13 @@ Window {
             x: panel.vertical ? Math.round((bar.width - width) / 2) : bar.width - width - ShellTokens.edgeMargin
             y: panel.vertical ? bar.height - height - ShellTokens.edgeMargin : Math.round((bar.height - height) / 2)
             spacing: 2
+
+            TrayButton {
+                open: panel.shell.trayOpen
+                onArrowClicked: panel.shell.toggle("tray", panel)
+                onMenuWanted: (key, button) => panel.shell.showTrayMenu(key, button)
+                Component.onCompleted: panel.trayArrow = arrow
+            }
 
             Loader {
                 id: pill

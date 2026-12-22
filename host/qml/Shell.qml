@@ -21,6 +21,7 @@ Item {
     readonly property string startMode: start.mode
     readonly property bool quickOpen: quick.open
     readonly property bool centreOpen: centre.open
+    readonly property bool trayOpen: tray.open || trayMenu.opened
     readonly property int unreadCount: history.unreadNotificationsCount
     // the network, volume and battery state, shared by the pill and the panel
     readonly property var system: systemLoader.item
@@ -117,6 +118,12 @@ Item {
             item.window = Qt.binding(() => panel)
         }
     }
+    TrayPopup {
+        id: tray
+        onMenuWanted: (key, button) => desktopShell.showTrayMenu(key, button)
+    }
+    TrayMenu { id: trayMenu }
+    function showTrayMenu(key, button) { trayMenu.ask(key, button) }
     OsdPopup {
         id: osd
         system: desktopShell.system
@@ -124,11 +131,11 @@ Item {
 
     function toggle(what, panel) {
         panel = panel || activePanel()
-        const popups = { start: start, search: start, quick: quick, centre: centre }
+        const popups = { start: start, search: start, quick: quick, centre: centre, tray: tray }
         const popup = popups[what]
         if (!popup)
             return
-        for (const other of [start, quick, centre]) {
+        for (const other of [start, quick, centre, tray]) {
             if (other !== popup)
                 other.close()
         }
@@ -136,6 +143,8 @@ Item {
             popup.screen = panel.screen
         if (popup === start)
             start.toggle(what, panel ? panel.startButton : null)
+        else if (popup === tray)
+            tray.toggle(panel ? panel.trayArrow : null)
         else
             popup.toggle()
     }

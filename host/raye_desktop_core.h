@@ -17,5 +17,10 @@ char *raye_core_move(const RayeCore *core, const char *question, uint32_t from, 
 void raye_core_act(const RayeCore *core, const char *window, uint32_t action);
 void raye_core_toggle_desktop(const RayeCore *core);
 bool raye_core_alive(const RayeCore *core);
+struct RayeTray;
+RayeTray *raye_tray_open(void (*changed)(void *), void *context);
+char *raye_tray_items(const RayeTray *tray);
+char *raye_tray_menu(const RayeTray *tray);
+void raye_tray_ask(const RayeTray *tray, uint32_t what, const char *key, int32_t a, int32_t b, const char *token);
 void raye_core_free(char *text);
 }

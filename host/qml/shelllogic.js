@@ -107,3 +107,12 @@ function osdLayer(edge, gap, inset) {
     const e = ["top", "left", "right"].indexOf(edge) >= 0 ? edge : "bottom"
     return { edge: e, margin: Math.max(0, (gap || 0) - Math.max(0, inset || 0)) }
 }
+
+// The tray icons that show on the taskbar itself: those that ask for
+// attention. The others wait behind the arrow, as Raye sets Plasma's tray.
+function trayOnBar(items) {
+    return items.filter(i => i.attention)
+}
+function trayInFlyout(items) {
+    return items.filter(i => !i.attention)
+}
