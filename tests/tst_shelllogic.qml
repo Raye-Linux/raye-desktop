@@ -6,6 +6,9 @@ import "../host/qml/shelllogic.js" as Logic
 TestCase {
     name: "ShellLogic"
 
+    function test_iconSizeName() {
+        compare([22, 32, 48, 64, 96, 256].map(Logic.iconSizeName), ["small", "small", "medium", "medium", "large", "large"])
+    }
     function test_oneBarPerScreen() {
         const s = Logic.uniqueScreens([{ name: "A" }, { name: "A" }, { name: "B" }])
         compare(s.length, 2)

@@ -484,7 +484,7 @@ FocusScope {
         function sync() {
             ready = false
             const o = Desktop.options
-            iconSize = Object.keys(Logic.ICON_SIZES).find(k => Logic.ICON_SIZES[k] === o.iconSize) || ""
+            iconSize = Logic.iconSizeName(o.iconSize)
             autoArrange = o.autoArrange
             showIcons = o.showIcons
             sortBy = o.sortBy

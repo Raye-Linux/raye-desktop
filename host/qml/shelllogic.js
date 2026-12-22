@@ -123,6 +123,11 @@ function trayInFlyout(items) {
 var ICON_SIZES = { small: 32, medium: 48, large: 96 }
 var ICON_STEPS = [22, 32, 48, 64, 96, 128, 256]
 
+// the menu's three sizes; Ctrl and the wheel give others in between
+function iconSizeName(size) {
+    return size <= ICON_SIZES.small ? "small" : size >= ICON_SIZES.large ? "large" : "medium"
+}
+
 function nextIconSize(size, delta) {
     if (delta > 0)
         return ICON_STEPS.find(s => s > size) || size
