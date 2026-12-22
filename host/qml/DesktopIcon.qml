@@ -29,6 +29,7 @@ Item {
     Accessible.role: Accessible.ListItem
     Accessible.name: display
     Accessible.selected: selected
+    Accessible.focusable: true
 
     Rectangle {
         width: parent.width

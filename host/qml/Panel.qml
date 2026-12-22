@@ -43,6 +43,8 @@ Window {
     height: vertical ? (screen ? screen.height : 800) : thickness
     color: "transparent"
     flags: Qt.FramelessWindowHint
+    // what a screen reader calls it
+    title: i18nd("raye_desktop", "Taskbar")
     visible: true
 
     // the name the window manager knows a taskbar by: Win+D leaves it

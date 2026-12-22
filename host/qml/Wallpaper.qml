@@ -25,6 +25,8 @@ Window {
     property bool drawn: false
     onFrameSwapped: if (!drawn && picture.status !== Image.Loading) { drawn = true; update() }
     flags: Qt.FramelessWindowHint
+    // what a screen reader calls it
+    title: i18nd("raye_desktop", "Desktop")
     visible: true
 
     // the name the window manager knows the desktop by: Win+D shows it

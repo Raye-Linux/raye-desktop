@@ -16,6 +16,7 @@ Flyout {
     property var badgeModel
     property int focusMinutes: 30
     layerName: "raye-centre"
+    title: i18nd("raye_shell_clock", "Notifications")
     content: loader.item
     readonly property bool open: visible
     readonly property bool doNotDisturb: Logic.dndActive(settings.notificationsInhibitedUntil, now,

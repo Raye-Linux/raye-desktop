@@ -9,6 +9,7 @@ Flyout {
 
     property var system
     layerName: "raye-quick"
+    title: i18nd("raye_shell_quicksettings", "Quick settings")
     content: frame.item
     readonly property bool open: visible
 

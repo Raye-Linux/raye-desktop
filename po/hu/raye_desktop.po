@@ -1,0 +1,22 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: raye-desktop\n"
+"Language: hu\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "App without a name"
+msgstr "Névtelen alkalmazás"
+
+msgid "Show hidden icons"
+msgstr "Rejtett ikonok megjelenítése"
+
+msgid "Taskbar"
+msgstr "Tálca"
+
+msgid "Desktop"
+msgstr "Asztal"
+
+msgid "Hidden icons"
+msgstr "Rejtett ikonok"

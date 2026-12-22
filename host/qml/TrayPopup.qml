@@ -17,6 +17,7 @@ Flyout {
     readonly property string hidden: Logic.trayInFlyout(Tray.items).map(i => i.key).join("\n")
 
     layerName: "raye-tray"
+    title: i18nd("raye_desktop", "Hidden icons")
     content: card
     onOutsideClicked: close()
 

@@ -79,6 +79,8 @@ install(FILES data/plasma-plasmashell.service.d/raye-desktop.conf
 install(FILES data/raye-taskbar-sync.service.d/raye-desktop.conf
     DESTINATION ${KDE_INSTALL_SYSTEMDUSERUNITDIR}/raye-taskbar-sync.service.d)
 
+ki18n_install(po)
+
 if(BUILD_TESTING)
     add_test(NAME core COMMAND cargo test --release --manifest-path ${CORE_DIR}/Cargo.toml --target-dir ${CORE_TARGET_DIR} ${CARGO_FLAGS})
     add_subdirectory(tests)

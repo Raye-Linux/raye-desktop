@@ -1,0 +1,22 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: raye-desktop\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "App without a name"
+msgstr "Aplicación sin nombre"
+
+msgid "Show hidden icons"
+msgstr "Mostrar iconos ocultos"
+
+msgid "Taskbar"
+msgstr "Barra de tareas"
+
+msgid "Desktop"
+msgstr "Escritorio"
+
+msgid "Hidden icons"
+msgstr "Iconos ocultos"

@@ -29,6 +29,17 @@ FocusScope {
     property int renaming: -1
     property int selectedCount: 0
 
+    Accessible.role: Accessible.List
+    Accessible.name: i18nd("raye_desktop", "Desktop")
+    // a screen reader reads the icon that has the keys; what the icon does
+    // not use comes back to the keys below
+    onCurrentChanged: focusCurrent()
+    function focusCurrent() {
+        const item = icons.itemAt(current)
+        if (item && renaming < 0)
+            item.focus = true
+    }
+
     // --- the files -----------------------------------------------------------
 
     Folder.FolderModel {
@@ -330,6 +341,7 @@ FocusScope {
         renaming = -1
         // the scope would hand the keys back to the hidden field
         editor.focus = false
+        focusCurrent()
         view.forceActiveFocus()
     }
 
@@ -348,6 +360,8 @@ FocusScope {
         TextInput {
             id: editor
             property string was: ""
+            Accessible.role: Accessible.EditableText
+            Accessible.name: was
             x: 8
             y: 4
             width: parent.width - 16
