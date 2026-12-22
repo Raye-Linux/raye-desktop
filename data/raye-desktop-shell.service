@@ -3,7 +3,7 @@ Description=Raye Desktop shell
 After=plasma-ksmserver.service plasma-kcminit.service
 PartOf=graphical-session.target
 ConditionEnvironment=RAYE_DESKTOP=1
-# three crashes in a minute: plasmashell takes over for the session
+# a fourth crash in a minute: plasmashell takes over for the session
 StartLimitIntervalSec=60s
 StartLimitBurst=3
 OnFailure=raye-desktop-fallback.service
