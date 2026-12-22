@@ -221,7 +221,20 @@ void Tasks::close(int i)
 }
 
 QString Tasks::desktopId(int i) const { return row(i).value("desktopId"_L1).toString(); }
-qint64 Tasks::pidOf(int i) const { return windows(i).at(0)["pid"_L1].toInteger(); }
+QVariant Tasks::taskAt(int i) const
+{
+    if (i < 0 || i >= m_rows.size())
+        return {};
+    const QJsonArray all = windows(i);
+    QVariantList list;
+    for (qsizetype w = 0; w < all.size(); ++w) {
+        list.append(QVariantMap{{u"id"_s, all.at(w)["id"_L1].toString()},
+                                {u"pid"_s, all.at(w)["pid"_L1].toInteger()},
+                                {u"child"_s, all.size() > 1 ? int(w) : -1}});
+    }
+    const QString app = desktopId(i);
+    return QVariantMap{{u"app"_s, app.isEmpty() ? row(i).value("appId"_L1).toString() : app}, {u"windows"_s, list}};
+}
 
 QVariantMap Tasks::task(int i) const
 {

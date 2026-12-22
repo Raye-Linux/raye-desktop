@@ -64,7 +64,9 @@ public:
     Q_INVOKABLE void closeWindow(int row, int child);
     Q_INVOKABLE QString desktopId(int row) const;
     Q_INVOKABLE QVariantList windowsOf(int row) const;
-    Q_INVOKABLE qint64 pidOf(int row) const;
+    // { app, windows: [{ id, pid, child }] }, to find a button again after it
+    // moved; nothing past the last row
+    Q_INVOKABLE QVariant taskAt(int row) const;
     // { appId, appName, pids }: whose sound it is
     Q_INVOKABLE QVariantMap task(int row) const;
     Q_INVOKABLE void openUrls(int row, const QList<QUrl> &urls);

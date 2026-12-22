@@ -13,3 +13,10 @@ find_program(QMLTESTRUNNER qmltestrunner HINTS ${QT6_INSTALL_PREFIX}/${QT6_INSTA
 add_test(NAME shelllogic COMMAND ${QMLTESTRUNNER} -input ${CMAKE_CURRENT_SOURCE_DIR}/tst_shelllogic.qml)
 
 add_test(NAME session COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/test_session.sh ${CMAKE_SOURCE_DIR}/data/raye-desktop-session)
+
+# with raye-shell on the building machine: its views and our controller agree
+set(RAYE_VIEWS /usr/share/plasma/plasmoids/org.raye.taskbar/contents/ui CACHE PATH "The taskbar views of raye-shell")
+if(EXISTS ${RAYE_VIEWS})
+    add_test(NAME controller COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/test_controller.py
+        ${CMAKE_SOURCE_DIR}/host/qml/TaskController.qml ${RAYE_VIEWS})
+endif()

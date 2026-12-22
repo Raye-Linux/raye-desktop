@@ -68,7 +68,11 @@ private Q_SLOTS:
         QCOMPARE(t.windowsOf(1).size(), 3);
         QCOMPARE(t.windowsOf(1).at(2).toMap().value(u"child"_s).toInt(), 2);
         QCOMPARE(t.data(t.index(1), Tasks::ChildCount).toInt(), 3);
-        QCOMPARE(t.pidOf(1), 40);
+        const QVariantMap task = t.taskAt(1).toMap();
+        QCOMPARE(task.value(u"app"_s).toString(), u"b.desktop"_s);
+        QCOMPARE(task.value(u"windows"_s).toList().at(2).toMap(), (QVariantMap{{u"id"_s, u"b2"_s}, {u"pid"_s, qint64(42)}, {u"child"_s, 2}}));
+        QVERIFY(t.taskAt(0).toMap().value(u"windows"_s).toList().isEmpty());
+        QVERIFY(!t.taskAt(2).isValid() && !t.taskAt(-1).isValid());
         QCOMPARE(t.desktopId(7), QString());
         // nothing behind these rows: no crash
         t.activate(0);

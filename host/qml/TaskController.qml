@@ -34,14 +34,14 @@ QtObject {
     function cycle(i) { rows.cycle(i) }
     function close(i) { rows.close(i) }
     function desktopId(i) { return rows.desktopId(i) }
+    function taskAt(i) { return rows.taskAt(i) }
     function windowsOf(i) { return rows.windowsOf(i) }
     function activateWindow(i, child) { rows.activateWindow(i, child) }
     function closeWindow(i, child) { rows.closeWindow(i, child) }
     function isPinned(i) { return rows.isPinned(i) }
     function togglePin(i) { rows.togglePin(i) }
     function move(from, to) { rows.move(from, to) }
-    function endTask(i) {
-        const pid = rows.pidOf(i)
+    function endTask(i, pid) {
         if (pid > 1 && ShellSettings.endTask)
             Launcher.endProcess(pid)
     }
