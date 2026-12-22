@@ -36,6 +36,8 @@ public:
     // window, which KWin would keep behind otherwise
     Q_INVOKABLE void activate(const QString &key, QQuickItem *from);
     Q_INVOKABLE void secondary(const QString &key, QQuickItem *from);
+    // the program opens its own menu there
+    Q_INVOKABLE void contextMenu(const QString &key, QQuickItem *from);
     Q_INVOKABLE void scroll(const QString &key, int delta);
     // answered by menuReady; parent 0 is the whole menu
     Q_INVOKABLE void askMenu(const QString &key, int parent = 0);
@@ -50,7 +52,7 @@ Q_SIGNALS:
 
 private:
     Tray();
-    enum What : uint32_t { Activate, Secondary, Scroll, Menu, Click };
+    enum What : uint32_t { Activate, Secondary, Scroll, Menu, Click, ContextMenu };
     void ask(What what, const QString &key, int a = 0, int b = 0, const QString &token = {}) const;
     void refresh();
 

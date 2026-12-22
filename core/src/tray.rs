@@ -27,6 +27,7 @@ const PATIENCE: Duration = Duration::from_secs(5);
 pub enum Ask {
     Activate { key: String, x: i32, y: i32, token: String },
     Secondary { key: String, x: i32, y: i32 },
+    ContextMenu { key: String, x: i32, y: i32 },
     Scroll { key: String, delta: i32 },
     /// the menu, or one of its submenus; `parent` 0 is the menu itself
     Menu { key: String, parent: i32 },
@@ -312,6 +313,11 @@ impl Worker {
                 let (name, path) = split(&key);
                 self.call(name, path, ITEM, "SecondaryActivate", &(x, y)).await;
             }
+            // it has no menu to draw here: it opens its own
+            Ask::ContextMenu { key, x, y } => {
+                let (name, path) = split(&key);
+                self.call(name, path, ITEM, "ContextMenu", &(x, y)).await;
+            }
             Ask::Scroll { key, delta } => {
                 let (name, path) = split(&key);
                 self.call(name, path, ITEM, "Scroll", &(delta, "vertical")).await;
@@ -406,7 +412,7 @@ mod tests {
     }
 
     /// A program with a menu and no Activate, as Ayatana's are.
-    struct Program(String);
+    struct Program(String, mpsc::Sender<(i32, i32)>);
     #[zbus::interface(name = "org.kde.StatusNotifierItem")]
     impl Program {
         #[zbus(property)]
@@ -416,6 +422,9 @@ mod tests {
         #[zbus(property)]
         fn title(&self) -> String {
             self.0.clone()
+        }
+        fn context_menu(&self, x: i32, y: i32) {
+            let _ = self.1.send((x, y));
         }
         #[zbus(property)]
         fn menu(&self) -> ObjectPath<'static> {
@@ -455,13 +464,14 @@ mod tests {
         let bus = Bus::start();
         let (tell, heard) = mpsc::channel();
         let (clicked, clicks) = mpsc::channel();
+        let (asked, own_menu) = mpsc::channel();
         // the tray first: the watcher comes later, as at sign-in
         let tray = Tray::open_at(Some(bus.1.clone()), move || {
             let _ = tell.send(());
         }).unwrap();
         let serve = |name: &'static str| zbus::blocking::connection::Builder::address(bus.1.as_str()).unwrap().name(name).unwrap();
         let program = serve("org.example.Chat")
-            .serve_at("/Tray", Program("Chat".into()))
+            .serve_at("/Tray", Program("Chat".into(), asked))
             .unwrap()
             .serve_at("/Menu", ItsMenu(clicked))
             .unwrap()
@@ -483,6 +493,8 @@ mod tests {
         assert_eq!((tray.menu().key.as_str(), tray.menu().rows[0].text.as_str()), (key, "Quit"));
         tray.ask(Ask::Click { key: key.into(), row: 7 });
         assert_eq!(clicks.recv_timeout(Duration::from_secs(10)), Ok(7));
+        tray.ask(Ask::ContextMenu { key: key.into(), x: 3, y: 4 });
+        assert_eq!(own_menu.recv_timeout(Duration::from_secs(10)), Ok((3, 4)));
 
         let place = watcher.object_server().interface::<_, Watcher>(WATCHER_PATH).unwrap();
         zbus::block_on(Watcher::status_notifier_item_unregistered(place.signal_emitter(), key)).unwrap();

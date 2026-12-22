@@ -16,7 +16,7 @@ PanelButton {
     signal opened(string key, Item button)
 
     toolTipText: item.tooltip
-    Accessible.name: item.title
+    Accessible.name: item.title || i18nd("raye_desktop", "App without a name")
     Accessible.description: item.tooltip
 
     onClicked: {
@@ -24,6 +24,15 @@ PanelButton {
             menuWanted(item.key, button)
         } else {
             Tray.activate(item.key, button)
+            opened(item.key, button)
+        }
+    }
+
+    function openMenu() {
+        if (item.hasMenu) {
+            menuWanted(item.key, button)
+        } else {
+            Tray.contextMenu(item.key, button)
             opened(item.key, button)
         }
     }
@@ -39,13 +48,13 @@ PanelButton {
 
     TapHandler {
         acceptedButtons: Qt.RightButton
-        onTapped: if (button.item.hasMenu) button.menuWanted(button.item.key, button)
+        onTapped: button.openMenu()
     }
     TapHandler {
         acceptedButtons: Qt.MiddleButton
         onTapped: Tray.secondary(button.item.key, button)
     }
-    Keys.onMenuPressed: if (item.hasMenu) menuWanted(item.key, button)
+    Keys.onMenuPressed: openMenu()
     WheelHandler {
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         onWheel: event => Tray.scroll(button.item.key, event.angleDelta.y)

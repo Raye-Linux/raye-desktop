@@ -100,7 +100,9 @@ pub fn item(key: &str, p: &Properties) -> Item {
         picture = p.get("IconPixmap").and_then(|v| best_picture(v));
     }
     let id = text(p, "Id");
-    let title = Some(text(p, "Title")).filter(|t| !t.trim().is_empty()).unwrap_or_else(|| id.clone());
+    // old programs (and Windows ones) come with the number of a window as id
+    let named = if id.bytes().all(|c| c.is_ascii_digit()) { String::new() } else { id.clone() };
+    let title = Some(text(p, "Title")).filter(|t| !t.trim().is_empty()).unwrap_or(named);
     let tooltip = Some(tooltip(p)).filter(|t| !t.is_empty()).unwrap_or_else(|| title.clone());
     let has_menu = menu_path(p).is_some();
     Item {
@@ -303,6 +305,12 @@ mod tests {
         let i = item("a", &props(vec![("Id", owned("chat")), ("IconName", owned("chat-icon"))]));
         assert_eq!((i.title.as_str(), i.tooltip.as_str(), i.icon.as_str()), ("chat", "chat", "chat-icon"));
         assert!(!i.has_menu && !i.attention);
+    }
+
+    #[test]
+    fn a_window_number_is_no_name() {
+        let i = item("a", &props(vec![("Id", owned("25165835")), ("Title", owned(""))]));
+        assert_eq!((i.id.as_str(), i.title.as_str(), i.tooltip.as_str()), ("25165835", "", ""));
     }
 
     #[test]

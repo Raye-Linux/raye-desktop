@@ -103,6 +103,12 @@ void Tray::secondary(const QString &key, QQuickItem *from)
     ask(Secondary, key, at.x(), at.y());
 }
 
+void Tray::contextMenu(const QString &key, QQuickItem *from)
+{
+    const QPoint at = from ? from->mapToGlobal(from->boundingRect().center()).toPoint() : QPoint();
+    ask(ContextMenu, key, at.x(), at.y());
+}
+
 void Tray::scroll(const QString &key, int delta) { ask(Scroll, key, delta); }
 void Tray::askMenu(const QString &key, int parent) { ask(Menu, key, parent); }
 void Tray::click(const QString &key, int row) { ask(Click, key, row); }

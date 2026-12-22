@@ -194,6 +194,7 @@ pub unsafe extern "C" fn raye_tray_ask(tray: *const Tray, what: u32, key: *const
         2 => Ask::Scroll { key, delta: a },
         3 => Ask::Menu { key, parent: a },
         4 => Ask::Click { key, row: a },
+        5 => Ask::ContextMenu { key, x: a, y: b },
         _ => return,
     });
 }
