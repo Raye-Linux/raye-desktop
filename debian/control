@@ -35,8 +35,7 @@ Depends: raye-shell,
 Breaks: plasma-workspace (>= 4:6.7~)
 Description: Raye's own desktop (preview)
  A second Raye session at sign-in, "Raye Desktop (preview)": the KWin
- window manager with Raye's own shell. The
- taskbar, Start, quick settings, clock and notifications are those of
- raye-shell. The usual Raye session stays the default and is not changed.
+ window manager with Raye's own shell. The taskbar, Start, quick settings,
+ clock and notifications are those of raye-shell. The usual Raye session stays the default and is not changed.
  .
  This is a preview for testing. Some parts of the desktop are missing.

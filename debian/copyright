@@ -9,9 +9,8 @@ Comment:
   KConfig, KCoreAddons, KI18n, KService - LGPL-2.0-or-later
   KWindowSystem - LGPL-2.1-or-later
   Kirigami - LGPL-2.0-or-later
-  LayerShellQt - LGPL-3.0-or-later
-  libnotificationmanager, from Plasma Workspace - LGPL-2.1-only or
-  LGPL-3.0-only or later versions accepted by KDE e.V.
+  LayerShellQt, and libnotificationmanager from Plasma Workspace -
+  LGPL-2.1-only or LGPL-3.0-only or later versions accepted by KDE e.V.
   Plasma's libraries and volume module (plasma-pa) - GPL-2.0-or-later and LGPL
  Programs of KDE the session runs: KWin, the window manager, and the services
  of Plasma Workspace - GPL-2.0-or-later and LGPL.
