@@ -4,6 +4,8 @@
 //! Rows and questions travel as JSON, a few hundred bytes when a window
 //! changes and nothing in between.
 
+pub mod clipboard;
+pub mod clips;
 pub mod icons;
 pub mod link;
 pub mod model;
@@ -232,6 +234,19 @@ pub unsafe extern "C" fn raye_icons_ask(icons: *mut Icons, question: *const c_ch
 pub unsafe extern "C" fn raye_icons_next(cells: *const c_char, from: u32, x: i32, y: i32) -> u32 {
     let cells: Vec<Option<icons::Cell>> = serde_json::from_str(read(cells)).unwrap_or_default();
     icons::next(&cells, from as usize, (x, y)) as u32
+}
+
+/// The clipboard and its history (Win+V), until the program ends. `settings`:
+/// the files to read, the user's last, one a line; `history`: our own file.
+///
+/// # Safety
+/// Both are NUL-terminated strings.
+#[no_mangle]
+pub unsafe extern "C" fn raye_clipboard_open(settings: *const c_char, history: *const c_char) {
+    clipboard::open(clipboard::Places {
+        settings: read(settings).lines().map(Into::into).collect(),
+        history: read(history).into(),
+    });
 }
 
 /// # Safety

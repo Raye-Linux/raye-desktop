@@ -29,11 +29,11 @@ find_package(LibNotificationManager ${PLASMA_MIN_VERSION} REQUIRED)
 set(CORE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/core)
 set(CORE_TARGET_DIR ${CMAKE_CURRENT_BINARY_DIR}/cargo)
 set(CORE_LIB ${CORE_TARGET_DIR}/release/libraye_desktop_core.a)
+file(GLOB CORE_SOURCES CONFIGURE_DEPENDS ${CORE_DIR}/src/*.rs)
 set(CARGO_FLAGS "" CACHE STRING "more words for cargo, --frozen in the package build")
 add_custom_command(OUTPUT ${CORE_LIB}
     COMMAND cargo build --release --manifest-path ${CORE_DIR}/Cargo.toml --target-dir ${CORE_TARGET_DIR} ${CARGO_FLAGS}
-    DEPENDS ${CORE_DIR}/Cargo.toml ${CORE_DIR}/src/lib.rs ${CORE_DIR}/src/link.rs ${CORE_DIR}/src/model.rs
-        ${CORE_DIR}/src/icons.rs ${CORE_DIR}/src/tray.rs ${CORE_DIR}/src/tray_model.rs
+    DEPENDS ${CORE_DIR}/Cargo.toml ${CORE_SOURCES}
     USES_TERMINAL VERBATIM)
 add_custom_target(core_build DEPENDS ${CORE_LIB})
 add_library(core STATIC IMPORTED)

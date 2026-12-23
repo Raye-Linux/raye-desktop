@@ -3,6 +3,7 @@
 #include "appinfo.h"
 
 #include <KApplicationTrader>
+#include <KIO/ApplicationLauncherJob>
 #include <KService>
 #include <KSycoca>
 
@@ -15,6 +16,17 @@ AppInfo::AppInfo(QObject *parent)
     connect(KSycoca::self(), &KSycoca::databaseChanged, this, [this] {
         m_cache.clear();
     });
+}
+
+void AppInfo::runAction(const QString &desktopId, const QString &action)
+{
+    const KService::Ptr app = KService::serviceByDesktopName(desktopId);
+    if (!app)
+        return;
+    for (const KServiceAction &each : app->actions()) {
+        if (each.name() == action)
+            (new KIO::ApplicationLauncherJob(each))->start();
+    }
 }
 
 QString AppInfo::lookup(const QString &windowClass)

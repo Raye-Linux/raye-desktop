@@ -75,6 +75,16 @@ void keepPictureAtCrash(const QGuiApplication &app)
         LastPicture::install(wl_display_get_fd(wayland->display()), QFile::encodeName(folder + QStringLiteral("/raye-desktop-picture")).constData());
 }
 
+// the clipboard's history (Win+V), with the settings Raye Settings writes
+void openClipboard()
+{
+    QStringList settings;
+    for (const QString &folder : QStandardPaths::standardLocations(QStandardPaths::GenericConfigLocation))
+        settings.prepend(folder + QStringLiteral("/klipperrc"));
+    const QString history = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/raye/clipboard.json");
+    raye_clipboard_open(QFile::encodeName(settings.join(u'\n')).constData(), QFile::encodeName(history).constData());
+}
+
 // what starting up, popups and menus leave behind goes back to the system
 void trimHeap(QCoreApplication &app)
 {
@@ -141,6 +151,7 @@ int main(int argc, char **argv)
     // read by now; the apps started from here must not get it
     qunsetenv("QT_WAYLAND_DISABLE_FIXED_POSITIONS");
     endSplash();
+    openClipboard();
     trimHeap(app);
     return app.exec();
 }

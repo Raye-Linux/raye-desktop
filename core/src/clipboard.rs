@@ -1,0 +1,527 @@
+//! The clipboard of the session: it notes what is copied (clips.rs), keeps
+//! it when the app it came from closes, and answers on D-Bus under Klipper's
+//! name and calls, so Win+V and Raye Settings work the same on Plasma and
+//! here. One thread, asleep until something is copied or asked.
+
+use crate::clips::{Clips, Settings};
+use async_io::{Async, Timer};
+use futures_lite::{future, AsyncReadExt};
+use std::collections::HashMap;
+use std::fs::File;
+use std::io::{PipeReader, Write};
+use std::os::fd::OwnedFd;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::Duration;
+use wayland_client::globals::{registry_queue_init, GlobalListContents};
+use wayland_client::protocol::{wl_registry, wl_seat::WlSeat};
+use wayland_client::{event_created_child, Connection, Dispatch, EventQueue, Proxy, QueueHandle};
+use wayland_protocols::ext::data_control::v1::client::{
+    ext_data_control_device_v1::{self as device, ExtDataControlDeviceV1 as Device},
+    ext_data_control_manager_v1::ExtDataControlManagerV1 as Manager,
+    ext_data_control_offer_v1::{self as offer, ExtDataControlOfferV1 as Offer},
+    ext_data_control_source_v1::{self as source, ExtDataControlSourceV1 as Source},
+};
+use zbus::object_server::SignalEmitter;
+
+const NAME: &str = "org.kde.klipper";
+const PATH: &str = "/klipper";
+
+/// On what we put there ourselves, to know it again.
+const OURS: &str = "application/x-raye-clipboard";
+/// KWin keeps what an app copied meanwhile instead of this.
+const ONLY_IF_EMPTY: &str = "application/x-kde-onlyReplaceEmpty";
+/// A password manager says that this must not be remembered.
+const SECRET: &str = "x-kde-passwordManagerHint";
+const TEXTS: [&str; 5] = ["text/plain;charset=utf-8", "UTF8_STRING", "text/plain", "STRING", "TEXT"];
+/// Kept for when the app is gone, besides the text.
+const RICH: [&str; 5] = [
+    "text/html",
+    "text/uri-list",
+    "application/x-kde-cutselection",
+    "x-special/gnome-copied-files",
+    "image/png",
+];
+
+/// An app that does not hand over what was copied in this time is left alone.
+const PATIENCE: Duration = Duration::from_secs(3);
+/// One format of one copy; more is not kept.
+const LARGEST: usize = 32 * 1024 * 1024;
+
+type Formats = HashMap<String, Arc<Vec<u8>>>;
+
+#[derive(Debug)]
+enum Do {
+    Copy(String),
+    Empty,
+}
+
+struct Inner {
+    clips: Clips,
+    current: String,
+}
+type Shared = Arc<Mutex<Inner>>;
+
+fn lock(shared: &Shared) -> MutexGuard<'_, Inner> {
+    shared.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Where the settings and the history are.
+#[derive(Clone)]
+pub struct Places {
+    /// the system's first, the user's last
+    pub settings: Vec<PathBuf>,
+    pub history: PathBuf,
+}
+
+impl Places {
+    fn read(&self) -> Settings {
+        Settings::read(&self.settings.iter().filter_map(|f| std::fs::read_to_string(f).ok()).collect::<Vec<_>>())
+    }
+}
+
+/// Starts the thread; what goes wrong is said on stderr, and the clipboard
+/// then works without a history.
+pub fn open(places: Places) {
+    let run = move || {
+        if let Err(e) = future::block_on(run(places)) {
+            eprintln!("raye-desktop: no clipboard history: {e}");
+        }
+    };
+    if let Err(e) = std::thread::Builder::new().name("clipboard".into()).stack_size(512 * 1024).spawn(run) {
+        eprintln!("raye-desktop: no clipboard history: {e}");
+    }
+}
+
+// --- D-Bus -------------------------------------------------------------------
+
+struct Service {
+    shared: Shared,
+    places: Places,
+    asks: async_channel::Sender<Do>,
+}
+
+#[zbus::interface(name = "org.kde.klipper.klipper")]
+impl Service {
+    #[zbus(name = "getClipboardContents")]
+    fn contents(&self) -> String {
+        lock(&self.shared).current.clone()
+    }
+
+    #[zbus(name = "setClipboardContents")]
+    async fn set_contents(&self, text: String, #[zbus(signal_emitter)] to: SignalEmitter<'_>) {
+        if text.is_empty() {
+            return;
+        }
+        let changed = {
+            let mut inner = lock(&self.shared);
+            inner.current = text.clone();
+            inner.clips.add(&text)
+        };
+        let _ = self.asks.try_send(Do::Copy(text));
+        if changed {
+            let _ = Service::updated(&to).await;
+        }
+    }
+
+    #[zbus(name = "clearClipboardContents")]
+    fn clear_contents(&self) {
+        lock(&self.shared).current.clear();
+        let _ = self.asks.try_send(Do::Empty);
+    }
+
+    #[zbus(name = "clearClipboardHistory")]
+    async fn clear_history(&self, #[zbus(signal_emitter)] to: SignalEmitter<'_>) {
+        lock(&self.shared).clips.clear();
+        let _ = Service::updated(&to).await;
+    }
+
+    /// It is saved with every change.
+    #[zbus(name = "saveClipboardHistory")]
+    fn save_history(&self) {}
+
+    #[zbus(name = "getClipboardHistoryMenu")]
+    fn history(&self) -> Vec<String> {
+        lock(&self.shared).clips.texts().to_vec()
+    }
+
+    #[zbus(name = "getClipboardHistoryItem")]
+    fn history_item(&self, at: i32) -> String {
+        usize::try_from(at).ok().and_then(|at| lock(&self.shared).clips.texts().get(at).cloned()).unwrap_or_default()
+    }
+
+    #[zbus(name = "reloadConfig")]
+    async fn reload(&self, #[zbus(signal_emitter)] to: SignalEmitter<'_>) {
+        let settings = self.places.read();
+        let shorter = lock(&self.shared).clips.set(settings);
+        if shorter {
+            let _ = Service::updated(&to).await;
+        }
+    }
+
+    #[zbus(signal, name = "clipboardHistoryUpdated")]
+    async fn updated(to: &SignalEmitter<'_>) -> zbus::Result<()>;
+}
+
+async fn serve(address: Option<&str>, service: Service) -> zbus::Result<zbus::Connection> {
+    let builder = match address {
+        Some(address) => zbus::connection::Builder::address(address)?,
+        None => zbus::connection::Builder::session()?,
+    };
+    // our own thread turns the connection: none of zbus's
+    builder.internal_executor(false).serve_at(PATH, service)?.build().await
+}
+
+// --- Wayland -----------------------------------------------------------------
+
+/// What an app copied, before it is read.
+#[derive(Default)]
+struct Offered {
+    offer: Option<Offer>,
+    formats: Vec<String>,
+}
+
+#[derive(Default)]
+struct State {
+    /// offers said, not yet used
+    coming: HashMap<wayland_client::backend::ObjectId, Vec<String>>,
+    /// the clipboard changed: to this, or to nothing
+    news: Option<Offered>,
+    /// what we put on the clipboard
+    given: Option<(Source, Arc<Formats>)>,
+    ended: bool,
+}
+
+struct Clipboard {
+    connection: Connection,
+    manager: Manager,
+    device: Device,
+    handle: QueueHandle<State>,
+    state: State,
+    shared: Shared,
+    /// the last copy, for when its app closes; none for a secret
+    held: Option<Arc<Formats>>,
+}
+
+async fn run(places: Places) -> Result<(), String> {
+    let connection = Connection::connect_to_env().map_err(|e| format!("no Wayland session: {e}"))?;
+    let (globals, queue) = registry_queue_init::<State>(&connection).map_err(|e| e.to_string())?;
+    let handle = queue.handle();
+    let manager: Manager = globals.bind(&handle, 1..=1, ()).map_err(|e| format!("KWin does not share the clipboard: {e}"))?;
+    let seat: WlSeat = globals.bind(&handle, 1..=1, ()).map_err(|e| e.to_string())?;
+    let device = manager.get_data_device(&seat, &handle, ());
+
+    let shared = Arc::new(Mutex::new(Inner { clips: Clips::open(&places.history, places.read()), current: String::new() }));
+    let (asks, asked) = async_channel::unbounded();
+    let said = |e: zbus::Error| e.to_string();
+    let bus = serve(None, Service { shared: shared.clone(), places, asks }).await.map_err(said)?;
+    let clipboard = Clipboard { connection, manager, device, handle, state: State::default(), shared, held: None };
+    let turning = bus.executor().clone();
+    let work = async {
+        // plasmashell has it when it took over from us
+        bus.request_name_with_flags(NAME, zbus::fdo::RequestNameFlags::DoNotQueue.into()).await.map_err(said)?;
+        clipboard.listen(queue, asked, &bus).await
+    };
+    future::or(work, async {
+        loop {
+            turning.tick().await;
+        }
+    })
+    .await
+}
+
+impl Clipboard {
+    async fn listen(mut self, mut queue: EventQueue<State>, asked: async_channel::Receiver<Do>, bus: &zbus::Connection) -> Result<(), String> {
+        let connection = self.connection.clone();
+        let backend = connection.backend();
+        let socket = Async::new(backend.poll_fd()).map_err(|e| e.to_string())?;
+        let to = SignalEmitter::new(bus, PATH).map_err(|e| e.to_string())?;
+        loop {
+            queue.dispatch_pending(&mut self.state).map_err(|e| e.to_string())?;
+            if self.state.ended {
+                return Err("KWin ended it".into());
+            }
+            if let Some(news) = self.state.news.take() {
+                if self.copied(news).await {
+                    let _ = Service::updated(&to).await;
+                }
+                continue;
+            }
+            let _ = queue.flush();
+            let Some(guard) = queue.prepare_read() else { continue };
+            let ask = future::or(async { asked.recv().await.ok() }, async {
+                let _ = socket.readable().await;
+                None
+            });
+            match ask.await {
+                Some(Do::Copy(text)) => self.give(with_text(text)),
+                Some(Do::Empty) => {
+                    self.held = None;
+                    self.device.set_selection(None);
+                }
+                None => {
+                    if let Err(e) = guard.read() {
+                        // woken for nothing is no fault
+                        if !matches!(&e, wayland_client::backend::WaylandError::Io(e) if e.kind() == std::io::ErrorKind::WouldBlock) {
+                            return Err(format!("the link to KWin ended: {e}"));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// The clipboard changed. True when the history did.
+    async fn copied(&mut self, news: Offered) -> bool {
+        let Some(offer) = news.offer else {
+            // its app closed, or emptied it
+            let hold = lock(&self.shared).clips.settings().hold;
+            match self.held.clone().filter(|_| hold) {
+                Some(formats) => {
+                    let mut formats = (*formats).clone();
+                    formats.insert(ONLY_IF_EMPTY.into(), Arc::new(b"1".to_vec()));
+                    self.give(formats);
+                }
+                None => lock(&self.shared).current.clear(),
+            }
+            return false;
+        };
+        if news.formats.iter().any(|f| f == OURS) {
+            offer.destroy();
+            return false;
+        }
+        let formats = self.read(&offer, &news.formats).await;
+        offer.destroy();
+        let text = formats.get(TEXTS[0]).map(|t| String::from_utf8_lossy(t).replace('\0', "")).unwrap_or_default();
+        let secret = formats.get(SECRET).is_some_and(|s| s.starts_with(b"secret"));
+        self.held = (!secret && !formats.is_empty()).then(|| Arc::new(formats));
+        let mut inner = lock(&self.shared);
+        inner.current = if secret { String::new() } else { text.clone() };
+        !secret && inner.clips.add(&text)
+    }
+
+    async fn read(&self, offer: &Offer, offered: &[String]) -> Formats {
+        let mut out = Formats::new();
+        let has = |f: &str| offered.iter().any(|o| o == f);
+        if has(SECRET) {
+            if let Some(bytes) = self.receive(offer, SECRET).await {
+                out.insert(SECRET.into(), Arc::new(bytes));
+            }
+        }
+        if let Some(format) = TEXTS.into_iter().find(|f| has(f)) {
+            if let Some(bytes) = self.receive(offer, format).await {
+                out.extend(with_text(String::from_utf8_lossy(&bytes).into_owned()));
+            }
+        }
+        for format in RICH.into_iter().filter(|f| has(f)) {
+            // the picture of a text (a table cell) is not worth its memory
+            if format == "image/png" && out.contains_key(TEXTS[0]) {
+                continue;
+            }
+            if let Some(bytes) = self.receive(offer, format).await {
+                out.insert(format.into(), Arc::new(bytes));
+            }
+        }
+        out
+    }
+
+    /// None when the app takes too long, or when it is too much.
+    async fn receive(&self, offer: &Offer, format: &str) -> Option<Vec<u8>> {
+        let (from, into) = std::io::pipe().ok()?;
+        offer.receive(format.into(), std::os::fd::AsFd::as_fd(&into));
+        self.connection.flush().ok()?;
+        drop(into);
+        read_pipe(from).await
+    }
+
+    /// Puts it on the clipboard, as our own.
+    fn give(&mut self, formats: Formats) {
+        let formats = Arc::new(formats);
+        let source = self.manager.create_data_source(&self.handle, ());
+        for format in formats.keys() {
+            source.offer(format.clone());
+        }
+        source.offer(OURS.into());
+        self.device.set_selection(Some(&source));
+        if let Some((old, _)) = self.state.given.replace((source, formats.clone())) {
+            old.destroy();
+        }
+        self.held = Some(formats);
+    }
+}
+
+fn with_text(text: String) -> Formats {
+    let bytes = Arc::new(text.into_bytes());
+    TEXTS.iter().take(3).map(|f| (f.to_string(), bytes.clone())).collect()
+}
+
+async fn read_pipe(from: PipeReader) -> Option<Vec<u8>> {
+    let read = async {
+        let mut out = Vec::new();
+        let mut from = Async::new(from).ok()?.take(LARGEST as u64 + 1);
+        from.read_to_end(&mut out).await.ok()?;
+        (out.len() <= LARGEST).then_some(out)
+    };
+    future::or(read, async {
+        Timer::after(PATIENCE).await;
+        None
+    })
+    .await
+}
+
+/// An app may read slowly, or go away halfway: a thread of its own, on which
+/// a closed pipe is an error and not the end of the shell.
+fn send(bytes: Arc<Vec<u8>>, to: OwnedFd) {
+    let write = move || {
+        // SAFETY: a signal set on the stack, for this thread only
+        unsafe {
+            let mut set = std::mem::zeroed();
+            libc::sigemptyset(&mut set);
+            libc::sigaddset(&mut set, libc::SIGPIPE);
+            libc::pthread_sigmask(libc::SIG_BLOCK, &set, std::ptr::null_mut());
+        }
+        let _ = File::from(to).write_all(&bytes);
+    };
+    let _ = std::thread::Builder::new().name("paste".into()).stack_size(64 * 1024).spawn(write);
+}
+
+impl Dispatch<Device, ()> for State {
+    fn event(state: &mut Self, _: &Device, event: device::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
+        match event {
+            device::Event::DataOffer { id } => {
+                state.coming.insert(id.id(), Vec::new());
+            }
+            device::Event::Selection { id } => {
+                let formats = id.as_ref().and_then(|o| state.coming.remove(&o.id())).unwrap_or_default();
+                if let Some(old) = state.news.replace(Offered { offer: id, formats }).and_then(|n| n.offer) {
+                    old.destroy();
+                }
+            }
+            // what the middle button pastes is not ours to keep
+            device::Event::PrimarySelection { id: Some(offer) } => {
+                state.coming.remove(&offer.id());
+                offer.destroy();
+            }
+            device::Event::Finished => state.ended = true,
+            _ => {}
+        }
+    }
+    event_created_child!(State, Device, [device::EVT_DATA_OFFER_OPCODE => (Offer, ())]);
+}
+
+impl Dispatch<Offer, ()> for State {
+    fn event(state: &mut Self, offer: &Offer, event: offer::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
+        if let offer::Event::Offer { mime_type } = event {
+            state.coming.entry(offer.id()).or_default().push(mime_type);
+        }
+    }
+}
+
+impl Dispatch<Source, ()> for State {
+    fn event(state: &mut Self, source: &Source, event: source::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
+        match event {
+            source::Event::Send { mime_type, fd } => {
+                if let Some(bytes) = state.given.as_ref().filter(|(s, _)| s == source).and_then(|(_, f)| f.get(&mime_type)) {
+                    send(bytes.clone(), fd);
+                }
+            }
+            source::Event::Cancelled => {
+                if state.given.as_ref().is_some_and(|(s, _)| s == source) {
+                    state.given = None;
+                    source.destroy();
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+macro_rules! silent {
+    ($($what:ty => $data:ty),*) => {$(
+        impl Dispatch<$what, $data> for State {
+            fn event(_: &mut Self, _: &$what, _: <$what as Proxy>::Event, _: &$data, _: &Connection, _: &QueueHandle<Self>) {}
+        }
+    )*};
+}
+silent!(Manager => (), WlSeat => (), wl_registry::WlRegistry => GlobalListContents);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{BufRead, BufReader};
+    use std::process::{Command, Stdio};
+
+    #[test]
+    fn a_pipe_is_read_to_its_end() {
+        let (from, mut into) = std::io::pipe().unwrap();
+        std::thread::spawn(move || into.write_all(&[7; 200_000]).unwrap());
+        assert_eq!(future::block_on(read_pipe(from)).map(|b| b.len()), Some(200_000));
+    }
+
+    #[test]
+    fn an_app_that_closes_early_does_no_harm() {
+        let (from, into) = std::io::pipe().unwrap();
+        drop(from);
+        send(Arc::new(vec![1; 1_000_000]), into.into());
+        std::thread::sleep(Duration::from_millis(200));
+    }
+
+    /// As Raye Settings and Win+V ask it.
+    #[test]
+    fn the_history_answers_under_klipper_s_name() {
+        let mut daemon = Command::new("dbus-daemon")
+            .args(["--session", "--nofork", "--print-address"])
+            .stdout(Stdio::piped())
+            .spawn()
+            .expect("dbus-daemon");
+        let mut address = String::new();
+        BufReader::new(daemon.stdout.take().unwrap()).read_line(&mut address).unwrap();
+        let dir = std::env::temp_dir().join(format!("raye-clipboard-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let places = Places { settings: vec![dir.join("klipperrc")], history: dir.join("clipboard.json") };
+        let shared = Arc::new(Mutex::new(Inner { clips: Clips::open(&places.history, places.read()), current: String::new() }));
+        let (asks, asked) = async_channel::unbounded();
+        let service = Service { shared, places, asks };
+        let at = address.trim().to_owned();
+        let serving = at.clone();
+        std::thread::spawn(move || {
+            future::block_on(async {
+                let bus = serve(Some(&serving), service).await.unwrap();
+                let turning = bus.executor().clone();
+                future::or(async { bus.request_name(NAME).await.unwrap(); future::pending::<()>().await }, async {
+                    loop {
+                        turning.tick().await;
+                    }
+                })
+                .await
+            })
+        });
+        let bus = zbus::blocking::connection::Builder::address(at.as_str()).unwrap().build().unwrap();
+        let proxy = zbus::blocking::Proxy::new(&bus, NAME, PATH, "org.kde.klipper.klipper").unwrap();
+        let end = std::time::Instant::now() + Duration::from_secs(10);
+        while proxy.call::<_, _, Vec<String>>("getClipboardHistoryMenu", &()).is_err() {
+            assert!(std::time::Instant::now() < end, "never there");
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        let mut signals = proxy.receive_signal("clipboardHistoryUpdated").unwrap();
+        for text in ["one", "two"] {
+            proxy.call::<_, _, ()>("setClipboardContents", &(text,)).unwrap();
+            signals.next().unwrap();
+        }
+        assert_eq!(proxy.call::<_, _, Vec<String>>("getClipboardHistoryMenu", &()).unwrap(), ["two", "one"]);
+        assert_eq!(proxy.call::<_, _, String>("getClipboardHistoryItem", &(1i32,)).unwrap(), "one");
+        assert_eq!(proxy.call::<_, _, String>("getClipboardHistoryItem", &(-1i32,)).unwrap(), "");
+        assert_eq!(proxy.call::<_, _, String>("getClipboardContents", &()).unwrap(), "two");
+        assert!(matches!(asked.recv_blocking(), Ok(Do::Copy(t)) if t == "one"));
+        std::fs::write(dir.join("klipperrc"), "[General]\nMaxClipItems=1\nKeepClipboardContents=false\n").unwrap();
+        proxy.call::<_, _, ()>("reloadConfig", &()).unwrap();
+        assert_eq!(proxy.call::<_, _, Vec<String>>("getClipboardHistoryMenu", &()).unwrap(), ["two"]);
+        assert!(!dir.join("clipboard.json").exists());
+        proxy.call::<_, _, ()>("clearClipboardHistory", &()).unwrap();
+        proxy.call::<_, _, ()>("clearClipboardContents", &()).unwrap();
+        assert_eq!(proxy.call::<_, _, String>("getClipboardContents", &()).unwrap(), "");
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = daemon.kill();
+        let _ = daemon.wait();
+    }
+}

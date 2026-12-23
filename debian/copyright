@@ -17,8 +17,7 @@ Comment:
   KDeclarative's drag and drop module - LGPL-2.0-or-later
   libplasma, which loads the drives' part of the tray - LGPL-2.0-or-later and
   GPL-2.0-or-later
-  The clipboard history (Klipper) from Plasma Workspace, and the volume module
-  (plasma-pa) - GPL-2.0-or-later and LGPL
+  The volume module (plasma-pa) - GPL-2.0-or-later and LGPL
  Programs of KDE the session runs: KWin, the window manager, and the services
  of Plasma Workspace - GPL-2.0-or-later and LGPL.
  Qt (https://www.qt.io) - LGPL-3.0-only or GPL.

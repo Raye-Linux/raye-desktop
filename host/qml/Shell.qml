@@ -230,23 +230,13 @@ Item {
         clockMenu.item.open(button, button.width / 2)
     }
 
-    // --- what waits until the desktop is up: drives and the clipboard ----------
+    // --- what waits until the desktop is up: drives ----------------------------
 
     property QtObject drives: null
-    // the clipboard's history (Win+V), which also keeps what an app copied
-    // once that app is closed
-    property QtObject clipboard: null
     Timer {
         running: true
         interval: 3000
-        onTriggered: {
-            desktopShell.drives = Devices.drives
-            const made = Qt.createComponent("org.kde.plasma.private.clipboard", "KlipperInterface")
-            if (made.status === Component.Ready)
-                desktopShell.clipboard = made.createObject(desktopShell)
-            else
-                console.warn("no clipboard history:", made.errorString())
-        }
+        onTriggered: desktopShell.drives = Devices.drives
     }
     Loader {
         id: drivesMenu
@@ -371,6 +361,13 @@ Item {
         text: i18nd("raye_shell_clock", "Notifications")
         sequence: "Meta+N"
         opens: desktopShell.actionCenter ? "quick" : "centre"
+    }
+    // Klipper's own key on Plasma; here Raye's panel shows the history
+    GlobalShortcut {
+        name: "show-on-mouse-pos"
+        text: i18ndc("klipper", "@action:inmenu", "Show Clipboard Items at Mouse Position")
+        sequence: "Meta+V"
+        onActivated: AppInfo.runAction("org.raye.inputpanel", "Clipboard")
     }
     Instantiator {
         model: 9

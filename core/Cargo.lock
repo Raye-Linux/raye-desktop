@@ -514,10 +514,13 @@ name = "raye-desktop-core"
 version = "0.1.0"
 dependencies = [
  "async-channel",
+ "async-io",
  "futures-lite",
+ "libc",
  "serde",
  "serde_json",
  "wayland-client",
+ "wayland-protocols",
  "wayland-protocols-plasma",
  "zbus",
 ]

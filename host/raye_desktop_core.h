@@ -27,5 +27,6 @@ struct RayeIcons;
 RayeIcons *raye_icons_open(const char *file, const char *plasma);
 char *raye_icons_ask(RayeIcons *icons, const char *question);
 uint32_t raye_icons_next(const char *cells, uint32_t from, int32_t x, int32_t y);
+void raye_clipboard_open(const char *settings, const char *history);
 void raye_core_free(char *text);
 }
