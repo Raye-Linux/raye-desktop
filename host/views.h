@@ -33,6 +33,11 @@ public:
     // whether a hidden window keeps its drawing memory, to open faster;
     // false also gives back what it has
     Q_INVOKABLE void keepReady(QQuickWindow *window, bool keep) const;
+    // The window, or a menu it opened, has the keys
+    Q_INVOKABLE static bool hasFocus(const QWindow *window);
+    // the distance of a layer surface from the top left corner of its screen;
+    // `layer`: LayerShell.Window, whose margins QML cannot write
+    Q_INVOKABLE static void setLayerCorner(QObject *layer, const QPoint &corner);
     // contents/ui/<file> of an applet, empty when it is not installed
     Q_INVOKABLE QUrl url(const QString &applet, const QString &file) const;
     // a file of the Raye on-screen display (raye-shell's shell/osd, linked from

@@ -16,6 +16,12 @@ TestCase {
         compare(Logic.uniqueScreens(undefined).length, 0)
     }
 
+    function test_popupWindowIsAsLargeAsWhatItShows() {
+        compare(Logic.flyoutCrop(Qt.rect(300, 40, 640, 700), 1280, 752, "bottom"), Qt.rect(276, 16, 688, 736))
+        compare(Logic.flyoutCrop(Qt.rect(900, 400, 380, 340), 1280, 752, "bottom"), Qt.rect(876, 376, 404, 376))
+        compare(Logic.flyoutCrop(Qt.rect(12, 12, 640, 700), 1232, 800, "left"), Qt.rect(0, 0, 676, 736))
+    }
+
     function test_whatIsLeftOfAFocusSession() {
         compare(Logic.focusFraction(900, 30), 0.5)
         compare(Logic.focusFraction(3600, 30), 1)

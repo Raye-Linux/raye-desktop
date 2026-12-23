@@ -18,6 +18,8 @@ Flyout {
     layerName: "raye-centre"
     title: i18nd("raye_shell_clock", "Notifications")
     content: loader.item
+    // its cards change their height while it is open: the window does not
+    box: Qt.rect(loader.x, 0, loader.width, spaceHeight)
     readonly property bool open: visible
     // the calendar alone: the notifications are with the quick settings
     property bool calendarOnly: false
@@ -148,7 +150,7 @@ Flyout {
             return
         c.calendarCard.selected = new Date()
         c.calendarCard.showToday()
-        c.prepare(Math.max(300, popup.height - ShellTokens.flyoutGap - 2 * 12 - 2 * c.margin))
+        c.prepare(Math.max(300, popup.spaceHeight - ShellTokens.flyoutGap - 2 * 12 - 2 * c.margin))
         c.shown = true
         visible = true
         c.animated = true

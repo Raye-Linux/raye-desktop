@@ -19,6 +19,7 @@ Flyout {
     layerName: "raye-tray"
     title: i18nd("raye_desktop", "Hidden icons")
     content: card
+    box: Qt.rect(card.x, card.y, card.width, card.height)
     onOutsideClicked: close()
 
     AcrylicSurface {
@@ -27,7 +28,7 @@ Flyout {
         readonly property int padding: 8
         width: grid.width + 2 * padding
         height: grid.height + 2 * padding
-        readonly property var at: BarEdge.place(ShellTokens.barEdge, { x: 0, y: 0, width: popup.width, height: popup.height },
+        readonly property var at: BarEdge.place(ShellTokens.barEdge, { x: 0, y: 0, width: popup.spaceWidth, height: popup.spaceHeight },
                                                 0, ShellTokens.flyoutGap, width, height, "anchor",
                                                 { x: popup.anchor.x, y: popup.anchor.y, width: 0, height: 0 }, 8)
         x: at.x

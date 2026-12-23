@@ -12,6 +12,7 @@ Flyout {
     alwaysReady: true
     title: i18nd("raye_shell_start", "Start")
     content: frame.item
+    box: Qt.rect(frame.x, frame.y, frame.width, frame.height)
     readonly property bool open: visible && !!frame.item && (frame.item.shown || frame.item.presenting)
     readonly property string mode: frame.item ? frame.item.mode : "start"
     // where the Start button was when Start was opened: { x, y, width, height }
@@ -68,13 +69,13 @@ Flyout {
                 return null
             const b = popup.button || Qt.rect(0, 0, 0, 0)
             const t = ShellTokens.taskbarHeight
-            // this window starts where the bar ends
+            // the space starts where the bar ends
             const ox = (popup.screen ? popup.screen.virtualX : 0) + (edge === "left" ? t : 0)
             const oy = (popup.screen ? popup.screen.virtualY : 0) + (edge === "top" ? t : 0)
             const button = { x: b.x - ox, y: b.y - oy, width: b.width, height: b.height }
             const centred = edge === "top" && !ShellSettings.windows10 && ShellSettings.alignment !== "left"
             const gap = ShellSettings.windows10 ? 0 : ShellTokens.flyoutGap
-            return BarEdge.place(edge, { x: 0, y: 0, width: popup.width, height: popup.height }, 0, gap,
+            return BarEdge.place(edge, { x: 0, y: 0, width: popup.spaceWidth, height: popup.spaceHeight }, 0, gap,
                                  frame.item.width, frame.item.height, centred ? "centre" : "anchorStart", button,
                                  ShellSettings.windows10 ? 0 : ShellTokens.edgeMargin)
         }
@@ -86,10 +87,10 @@ Flyout {
                 const b = popup.button
                 return b ? Math.max(0, b.x - (popup.screen ? popup.screen.virtualX : 0)) : ShellTokens.edgeMargin
             }
-            return Math.round((popup.width - w) / 2)
+            return Math.round((popup.spaceWidth - w) / 2)
         }
         y: edgePlace ? edgePlace.y
-                     : popup.height - (frame.item ? frame.item.height : 0) - (ShellSettings.windows10 ? 0 : ShellTokens.flyoutGap)
+                     : popup.spaceHeight - (frame.item ? frame.item.height : 0) - (ShellSettings.windows10 ? 0 : ShellTokens.flyoutGap)
     }
 
     function show(mode, item) {

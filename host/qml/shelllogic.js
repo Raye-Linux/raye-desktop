@@ -178,6 +178,17 @@ function freeArea(width, height, edge, thickness) {
                    height - (edge === "top" || edge === "bottom" ? thickness : 0))
 }
 
+// The part of a popup's space its window covers: the box, with room for its
+// shadow, and up to the bar, where the box slides from.
+function flyoutCrop(box, width, height, edge) {
+    const room = 24
+    const left = edge === "left" ? 0 : Math.max(0, Math.floor(box.x) - room)
+    const top = edge === "top" ? 0 : Math.max(0, Math.floor(box.y) - room)
+    const right = edge === "right" ? width : Math.min(width, Math.ceil(box.x + box.width) + room)
+    const bottom = edge === "bottom" ? height : Math.min(height, Math.ceil(box.y + box.height) + room)
+    return Qt.rect(left, top, Math.max(1, right - left), Math.max(1, bottom - top))
+}
+
 // Where a row this wide starts in the middle of the bar: moved to the left
 // when its end would run into the clock's part, never past the margin.
 function centredStart(barWidth, rowWidth, endWidth, margin) {

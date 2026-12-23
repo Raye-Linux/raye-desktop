@@ -53,6 +53,19 @@ void Views::keepReady(QQuickWindow *window, bool keep) const
     QTimer::singleShot(2000, this, [] { malloc_trim(0); });
 }
 
+bool Views::hasFocus(const QWindow *window)
+{
+    for (const QWindow *w = QGuiApplication::focusWindow(); w; w = w->transientParent())
+        if (w == window)
+            return true;
+    return false;
+}
+
+void Views::setLayerCorner(QObject *layer, const QPoint &corner)
+{
+    layer->setProperty("margins", QVariant::fromValue(QMargins(corner.x(), corner.y(), 0, 0)));
+}
+
 Views::Views(QObject *parent)
     : QObject(parent)
 {

@@ -44,9 +44,10 @@ Window {
                                | LayerShell.Window.AnchorLeft | LayerShell.Window.AnchorRight
     // under the taskbar too
     LayerShell.Window.exclusionZone: -1
-    // A click on the desktop gives its icons the keys. Asked for once it is
+    // A click on the desktop gives its icons the keys, and closes what is
+    // open. Asked for once it is
     // there: a surface that appears with it takes them from the open window.
-    LayerShell.Window.keyboardInteractivity: iconsLoader.active && drawn ? LayerShell.Window.KeyboardInteractivityOnDemand
+    LayerShell.Window.keyboardInteractivity: drawn ? LayerShell.Window.KeyboardInteractivityOnDemand
                                                        : LayerShell.Window.KeyboardInteractivityNone
 
     // a slideshow: the step comes from the time, so every screen shows the
