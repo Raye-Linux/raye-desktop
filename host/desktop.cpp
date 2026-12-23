@@ -11,6 +11,7 @@
 #include <QPoint>
 #include <QScreen>
 #include <QStandardPaths>
+#include <QWindow>
 
 using namespace Qt::StringLiterals;
 
@@ -157,6 +158,24 @@ QString Desktop::fileName(const QAbstractItemModel *model, int row)
 bool Desktop::takesDrops(const QAbstractItemModel *model, int row)
 {
     return model && model->flags(model->index(row, 0)).testFlag(Qt::ItemIsDropEnabled);
+}
+
+void Desktop::menuFrom(QQuickItem *item)
+{
+    m_menuWindow = item ? item->window() : nullptr;
+    qApp->installEventFilter(this);
+}
+
+bool Desktop::eventFilter(QObject *object, QEvent *event)
+{
+    if (event->type() == QEvent::Show) {
+        if (auto *menu = qobject_cast<QMenu *>(object)) {
+            if (menu->windowHandle())
+                menu->windowHandle()->setTransientParent(m_menuWindow);
+            qApp->removeEventFilter(this);
+        }
+    }
+    return QObject::eventFilter(object, event);
 }
 
 QVariantList Desktop::newItems(QObject *menu)

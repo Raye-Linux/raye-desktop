@@ -12,6 +12,9 @@
 #include <QJsonObject>
 #include <QMenu>
 #include <QObject>
+#include <QPointer>
+#include <QQuickItem>
+#include <QQuickWindow>
 #include <QUrl>
 #include <QVariantList>
 #include <QVariantMap>
@@ -56,6 +59,11 @@ public:
     // a folder or a program
     Q_INVOKABLE static bool takesDrops(const QAbstractItemModel *model, int row);
 
+    // The menu shown next (move, copy or link what was dropped) belongs to
+    // the window of this item. Qt would take the window with the keys, on
+    // whichever screen, and show no menu when that is another program's.
+    Q_INVOKABLE void menuFrom(QQuickItem *item);
+
     // the "New" menu of a FolderModel: { id, text, icon }
     Q_INVOKABLE static QVariantList newItems(QObject *menu);
     Q_INVOKABLE static void createNew(QObject *menu, const QString &id);
@@ -69,6 +77,9 @@ Q_SIGNALS:
     // the icons of this screen are in use: the others let theirs go
     void used(const QString &screen);
 
+protected:
+    bool eventFilter(QObject *object, QEvent *event) override;
+
 private:
     QJsonValue ask(const QJsonObject &question) const;
     void readOptions();
@@ -76,4 +87,5 @@ private:
     RayeIcons *m_icons;
     QVariantMap m_options;
     QPoint m_grabbed;
+    QPointer<QQuickWindow> m_menuWindow;
 };

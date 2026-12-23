@@ -57,6 +57,7 @@ FocusScope {
         onListingCompleted: arrange.restart()
         onSelectionChanged: view.selectedCount = view.selectedRows().length
         onRequestRename: view.rename(view.current)
+        onPopupMenuAboutToShow: Desktop.menuFrom(view)
     }
     Folder.ItemViewAdapter {
         id: adapter
