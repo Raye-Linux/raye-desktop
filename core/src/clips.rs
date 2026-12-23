@@ -109,16 +109,20 @@ impl Clips {
     /// when it is not to be kept.
     fn save(&self) {
         let write = || -> std::io::Result<()> {
+            let new = self.file.with_extension("json.new");
             if !self.settings.keep || self.texts.is_empty() {
-                return match std::fs::remove_file(&self.file) {
-                    Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
-                    _ => Ok(()),
-                };
+                // a write cut short may have left the second one
+                for file in [&new, &self.file] {
+                    match std::fs::remove_file(file) {
+                        Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
+                        _ => {}
+                    }
+                }
+                return Ok(());
             }
             if let Some(dir) = self.file.parent() {
                 std::fs::create_dir_all(dir)?;
             }
-            let new = self.file.with_extension("json.new");
             let _ = std::fs::remove_file(&new);
             let mut out = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&new)?;
             out.write_all(serde_json::to_string(&self.texts)?.as_bytes())?;
@@ -185,8 +189,9 @@ mod tests {
         let dir = Folder::new("clear");
         let mut clips = dir.open(Settings::default());
         clips.add("a");
+        std::fs::write(dir.0.join("clipboard.json.new"), "[\"a").unwrap();
         clips.clear();
-        assert!(!dir.0.join("clipboard.json").exists());
+        assert_eq!(std::fs::read_dir(&dir.0).unwrap().count(), 0, "nothing is left on the disk");
         std::fs::write(dir.0.join("clipboard.json"), "[oops").unwrap();
         assert!(dir.open(Settings::default()).texts().is_empty());
     }

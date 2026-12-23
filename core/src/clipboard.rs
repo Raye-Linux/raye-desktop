@@ -62,6 +62,24 @@ struct Inner {
 }
 type Shared = Arc<Mutex<Inner>>;
 
+impl Inner {
+    /// Copied by an app. True when the history changed.
+    fn note(&mut self, text: String, secret: bool) -> bool {
+        if secret {
+            self.current.clear();
+            return false;
+        }
+        let changed = self.clips.add(&text);
+        self.current = text;
+        changed
+    }
+}
+
+/// The mark alone is enough: its app may be too slow to say what it means.
+fn is_secret(formats: &[String]) -> bool {
+    formats.iter().any(|f| f == SECRET)
+}
+
 fn lock(shared: &Shared) -> MutexGuard<'_, Inner> {
     shared.lock().unwrap_or_else(|e| e.into_inner())
 }
@@ -293,20 +311,16 @@ impl Clipboard {
         let formats = self.read(&offer, &news.formats).await;
         offer.destroy();
         let text = formats.get(TEXTS[0]).map(|t| String::from_utf8_lossy(t).replace('\0', "")).unwrap_or_default();
-        let secret = formats.get(SECRET).is_some_and(|s| s.starts_with(b"secret"));
+        let secret = is_secret(&news.formats);
         self.held = (!secret && !formats.is_empty()).then(|| Arc::new(formats));
-        let mut inner = lock(&self.shared);
-        inner.current = if secret { String::new() } else { text.clone() };
-        !secret && inner.clips.add(&text)
+        lock(&self.shared).note(text, secret)
     }
 
     async fn read(&self, offer: &Offer, offered: &[String]) -> Formats {
         let mut out = Formats::new();
         let has = |f: &str| offered.iter().any(|o| o == f);
-        if has(SECRET) {
-            if let Some(bytes) = self.receive(offer, SECRET).await {
-                out.insert(SECRET.into(), Arc::new(bytes));
-            }
+        if is_secret(offered) {
+            return out; // not even read
         }
         if let Some(format) = TEXTS.into_iter().find(|f| has(f)) {
             if let Some(bytes) = self.receive(offer, format).await {
@@ -464,6 +478,19 @@ mod tests {
         drop(from);
         send(Arc::new(vec![1; 1_000_000]), into.into());
         std::thread::sleep(Duration::from_millis(200));
+    }
+
+    #[test]
+    fn a_password_never_enters_the_history_nor_its_file() {
+        let dir = std::env::temp_dir().join(format!("raye-secret-{}", std::process::id()));
+        let file = dir.join("clipboard.json");
+        let mut inner = Inner { clips: Clips::open(&file, Settings::default()), current: String::new() };
+        let offer = |f: &[&str]| f.iter().map(|f| f.to_string()).collect::<Vec<_>>();
+        assert!(inner.note("plain".into(), is_secret(&offer(&["text/plain"]))));
+        assert!(!inner.note("hunter2".into(), is_secret(&offer(&["text/plain", "x-kde-passwordManagerHint"]))));
+        assert_eq!((inner.clips.texts(), inner.current.as_str()), (&["plain".to_owned()][..], ""));
+        assert!(!std::fs::read_to_string(&file).unwrap().contains("hunter2"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// As Raye Settings and Win+V ask it.
