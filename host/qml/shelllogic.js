@@ -150,13 +150,15 @@ function cellAt(x, y, cell, columns, rows) {
 // the icon under a point, -1 for none
 function iconAt(cells, x, y, cell) {
     const column = Math.floor(x / cell.width), row = Math.floor(y / cell.height)
-    return cells.findIndex(c => c.x === column && c.y === row)
+    return cells.findIndex(c => c && c.x === column && c.y === row)
 }
 
 // the icons a rectangle touches, their margin aside
 function iconsIn(cells, rect, cell) {
     const edge = 8, out = []
     cells.forEach((c, i) => {
+        if (!c)
+            return
         const x = c.x * cell.width, y = c.y * cell.height
         if (rect.x < x + cell.width - edge && rect.x + rect.width > x + edge
                 && rect.y < y + cell.height - edge && rect.y + rect.height > y + edge)

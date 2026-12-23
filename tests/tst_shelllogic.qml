@@ -77,6 +77,9 @@ TestCase {
         compare(Logic.iconsIn(cells, Qt.rect(0, 0, 20, 2 * cell.height), cell), [0, 1])
         // only the margin between two icons
         compare(Logic.iconsIn(cells, Qt.rect(20, cell.height - 4, 10, 8), cell), [])
+        // the icons of another screen have no place here
+        compare(Logic.iconAt([undefined, Qt.point(0, 0)], 5, 5, cell), 1)
+        compare(Logic.iconsIn([undefined, Qt.point(0, 0)], Qt.rect(0, 0, 20, 20), cell), [1])
         const at = Logic.cellAt(-5, 9999, cell, 10, 6)
         compare(at.x, 0)
         compare(at.y, 5)

@@ -12,12 +12,15 @@ import "shelllogic.js" as Logic
 FocusScope {
     id: view
 
+    // the name of its screen: an icon belongs to one
+    property string screenName: ""
     readonly property int iconSize: Desktop.options.iconSize
     readonly property bool showIcons: Desktop.options.showIcons
     readonly property size cell: Logic.iconCell(iconSize)
     readonly property int columns: Math.floor(width / cell.width)
     readonly property int rows: Math.floor(height / cell.height)
-    // Qt.point(column, row) of each row of the model
+    // Qt.point(column, row) of each row of the model, undefined for an icon
+    // of another screen: the keys and the selection never reach it
     property var cells: []
     property int current: -1
     property int anchor: -1
@@ -76,9 +79,14 @@ FocusScope {
     Connections {
         target: Desktop
         function onChanged() { arrange.restart() }
+        function onUsed(screen) {
+            if (screen !== view.screenName)
+                files.clearSelection()
+        }
     }
     onColumnsChanged: arrange.restart()
     onRowsChanged: arrange.restart()
+    onScreenNameChanged: arrange.restart()
 
     // Once for everything that changes together. Never while the folder is
     // still being read: its files come in no order, and would keep it.
@@ -90,8 +98,9 @@ FocusScope {
                 // what is not seen must not be trashed by a key
                 view.cells = []
                 files.clearSelection()
-            } else if (files.status === Folder.FolderModel.Ready && view.columns > 0 && view.rows > 0) {
-                view.cells = Desktop.layout(files, view.columns, view.rows)
+            } else if (files.status === Folder.FolderModel.Ready && view.screenName !== "" && view.columns > 0 && view.rows > 0) {
+                view.cells = Desktop.layout(files, view.columns, view.rows, view.screenName)
+                view.dropHidden()
             }
             // a new or renamed file moves the others to other rows
             view.hoverRow = mouse.containsMouse ? view.rowAt(mouse.mouseX, mouse.mouseY) : -1
@@ -113,7 +122,7 @@ FocusScope {
     function selectedRows() {
         const out = []
         for (let i = 0; i < cells.length; ++i) {
-            if (files.isSelected(i))
+            if (cells[i] && files.isSelected(i))
                 out.push(i)
         }
         return out
@@ -122,6 +131,20 @@ FocusScope {
         files.clearSelection()
         files.setSelected(row)
         setCurrent(row, true)
+    }
+    // an icon that went to another screen must not be trashed from here
+    function dropHidden() {
+        const seen = selectedRows()
+        if (cells.some((c, i) => !c && files.isSelected(i)))
+            files.updateSelection(seen, false)
+    }
+    function selectRange(from, to) {
+        const rows = []
+        for (let i = Math.min(from, to); i <= Math.max(from, to); ++i) {
+            if (cells[i])
+                rows.push(i)
+        }
+        files.updateSelection(rows, false)
     }
     function setCurrent(row, asAnchor) {
         current = row
@@ -168,6 +191,7 @@ FocusScope {
         onPressed: event => {
             view.commitRename()
             view.forceActiveFocus()
+            Desktop.used(view.screenName)
             dragged = false
             pressAt = Qt.point(event.x, event.y)
             pressRow = view.rowAt(event.x, event.y)
@@ -183,7 +207,7 @@ FocusScope {
             }
             wasSelected = files.isSelected(pressRow)
             if (event.button === Qt.LeftButton && (event.modifiers & Qt.ShiftModifier) && view.anchor >= 0) {
-                files.setRangeSelected(view.anchor, pressRow)
+                view.selectRange(view.anchor, pressRow)
                 view.setCurrent(pressRow, false)
             } else if (event.button === Qt.LeftButton && (event.modifiers & Qt.ControlModifier)) {
                 files.toggleSelected(pressRow)
@@ -210,6 +234,7 @@ FocusScope {
                 band.to(pressAt, event)
                 files.updateSelection(Logic.iconsIn(view.cells, band, view.cell), !!(event.modifiers & Qt.ControlModifier))
             } else if (first && files.isSelected(pressRow)) {
+                Desktop.grabbed = view.cellAt(pressAt.x, pressAt.y)
                 files.dragSelected(event.x, event.y)
             }
         }
@@ -245,13 +270,6 @@ FocusScope {
 
     // --- what is dropped here --------------------------------------------------
 
-    // dropped on another screen: into the Desktop folder, in the next free
-    // place; our own icons are there already
-    function takeDrop(event, area) {
-        if (!files.dragging)
-            files.drop(area, event, -1)
-    }
-
     DragDrop.DropArea {
         anchors.fill: parent
         preventStealing: true
@@ -267,14 +285,19 @@ FocusScope {
             view.dropRow = -1
             const row = targetRow(event)
             const at = view.cellAt(event.x, event.y)
-            if (row < 0 && files.dragging) {
-                // our own icons, put elsewhere: no file moves
-                const from = view.cellAt(mouse.pressAt.x, mouse.pressAt.y)
-                Desktop.move(files, view.selectedRows(), at.x - from.x, at.y - from.y, view.columns, view.rows)
+            if (row < 0 && files.dragInProgressAnywhere) {
+                // our own icons, put elsewhere or on another screen: no file moves
+                const from = Desktop.grabbed, urls = event.mimeData.urls
+                Desktop.move(files, urls, Qt.point(at.x - from.x, at.y - from.y), view.columns, view.rows, view.screenName)
+                if (!files.dragging) {
+                    Desktop.used(view.screenName)
+                    files.updateSelection(urls.map(url => Desktop.rowOfFile(files, url)).filter(r => r >= 0), false)
+                    view.forceActiveFocus()
+                }
                 return
             }
             if (row < 0)
-                Desktop.expect(files, event.mimeData.urls, at.x, at.y)
+                Desktop.expect(files, event.mimeData.urls, at, view.screenName)
             files.drop(view, event, row)
         }
     }
@@ -401,9 +424,11 @@ FocusScope {
     function go(x, y, event) {
         if (cells.length === 0)
             return
-        const to = current < 0 ? 0 : Desktop.next(cells, current, x, y)
+        const to = Desktop.next(cells, current, x, y)
+        if (!cells[to])
+            return
         if (event.modifiers & Qt.ShiftModifier) {
-            files.setRangeSelected(anchor < 0 ? to : anchor, to)
+            selectRange(anchor < 0 ? to : anchor, to)
             setCurrent(to, anchor < 0)
         } else {
             select(to)
@@ -441,10 +466,10 @@ FocusScope {
         }
         if (ctrl) {
             switch (event.key) {
-            case Qt.Key_A: files.updateSelection(cells.map((c, i) => i), false); return
+            case Qt.Key_A: selectRange(0, cells.length - 1); return
             case Qt.Key_C: files.copy(); return
             case Qt.Key_X: files.cut(); return
-            case Qt.Key_V: files.updateActions(); files.paste(); return
+            case Qt.Key_V: Desktop.coming(screenName); files.updateActions(); files.paste(); return
             case Qt.Key_Z: files.undo(); return
             }
         } else if (event.text.trim() !== "" || (typed !== "" && event.text === " ")) {
@@ -452,7 +477,7 @@ FocusScope {
             typing.restart()
             for (let i = 0; i < cells.length; ++i) {
                 const item = icons.itemAt(i)
-                if (item && item.display.toLowerCase().startsWith(typed)) {
+                if (cells[i] && item && item.display.toLowerCase().startsWith(typed)) {
                     select(i)
                     break
                 }
@@ -467,8 +492,7 @@ FocusScope {
 
     property var menu: null
     property bool menuSought: false
-    // from: the item x and y are in, on whichever screen
-    function openMenu(x, y, from = view) {
+    function openMenu(x, y) {
         if (!menuSought) {
             menuSought = true
             const made = Qt.createComponent("org.raye.shell", "DesktopMenu")
@@ -481,7 +505,7 @@ FocusScope {
             return
         }
         actions.sync()
-        menu.openAt(from, x, y)
+        menu.openAt(view, x, y)
     }
 
     // what DesktopMenu shows and does
@@ -519,9 +543,9 @@ FocusScope {
             ready = true
         }
         function refresh() { files.refresh() }
-        function paste() { files.paste() }
+        function paste() { Desktop.coming(view.screenName); files.paste() }
         function undo() { files.undo() }
-        function createNew(id) { Desktop.createNew(files.newMenu, id) }
+        function createNew(id) { Desktop.coming(view.screenName); Desktop.createNew(files.newMenu, id) }
         function openTerminal() { Desktop.openTerminal() }
     }
 }

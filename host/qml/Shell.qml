@@ -92,16 +92,6 @@ Item {
             screen: modelData
             screenIndex: index
             onDrawnChanged: desktopShell.takeOver()
-            onMenuWanted: (x, y) => {
-                const first = walls.objectAt(0)
-                if (first && first.icons)
-                    first.icons.openMenu(x, y, contentItem)
-            }
-            onDropped: (event, area) => {
-                const first = walls.objectAt(0)
-                if (first && first.icons)
-                    first.icons.takeDrop(event, area)
-            }
         }
     }
 

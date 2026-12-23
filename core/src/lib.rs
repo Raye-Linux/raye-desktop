@@ -230,7 +230,7 @@ pub unsafe extern "C" fn raye_icons_ask(icons: *mut Icons, question: *const c_ch
 /// `cells` is a NUL-terminated string.
 #[no_mangle]
 pub unsafe extern "C" fn raye_icons_next(cells: *const c_char, from: u32, x: i32, y: i32) -> u32 {
-    let cells: Vec<icons::Cell> = serde_json::from_str(read(cells)).unwrap_or_default();
+    let cells: Vec<Option<icons::Cell>> = serde_json::from_str(read(cells)).unwrap_or_default();
     icons::next(&cells, from as usize, (x, y)) as u32
 }
 

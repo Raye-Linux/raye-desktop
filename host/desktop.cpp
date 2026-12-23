@@ -5,9 +5,11 @@
 #include <KTerminalLauncherJob>
 
 #include <QAction>
+#include <QGuiApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QPoint>
+#include <QScreen>
 #include <QStandardPaths>
 
 using namespace Qt::StringLiterals;
@@ -21,6 +23,16 @@ QStringList names(const QAbstractItemModel *model)
         out << Desktop::fileName(model, row);
     return out;
 }
+
+// the screen that asks, and all of them, the first one first
+QJsonObject screenOf(const QString &name)
+{
+    // the same order as the taskbars: Qt puts the main screen first
+    QJsonArray all;
+    for (const QScreen *screen : QGuiApplication::screens())
+        all << screen->name();
+    return {{u"name"_s, name}, {u"all"_s, all}};
+}
 }
 
 Desktop::Desktop(QObject *parent)
@@ -30,6 +42,10 @@ Desktop::Desktop(QObject *parent)
     m_icons = raye_icons_open(qUtf8Printable(config + u"/raye/desktop-icons.json"_s),
                               qUtf8Printable(config + u"/plasma-org.kde.plasma.desktop-appletsrc"_s));
     readOptions();
+    // icons of a screen that comes or goes change place
+    connect(qGuiApp, &QGuiApplication::screenAdded, this, &Desktop::changed, Qt::QueuedConnection);
+    connect(qGuiApp, &QGuiApplication::screenRemoved, this, &Desktop::changed, Qt::QueuedConnection);
+    connect(qGuiApp, &QGuiApplication::primaryScreenChanged, this, &Desktop::changed, Qt::QueuedConnection);
 }
 
 QJsonValue Desktop::ask(const QJsonObject &question) const
@@ -58,35 +74,37 @@ void Desktop::setOption(const QString &name, const QVariant &value)
     Q_EMIT changed();
 }
 
-QVariantList Desktop::layout(QAbstractItemModel *model, int columns, int rows)
+QVariantList Desktop::layout(QAbstractItemModel *model, int columns, int rows, const QString &screen)
 {
     const QJsonArray cells = ask({{u"do"_s, u"layout"_s},
                                   {u"names"_s, QJsonArray::fromStringList(names(model))},
                                   {u"cols"_s, columns},
-                                  {u"rows"_s, rows}})
+                                  {u"rows"_s, rows},
+                                  {u"screen"_s, screenOf(screen)}})
                                  .toArray();
     QVariantList out;
     out.reserve(cells.size());
     for (const QJsonValue &cell : cells)
-        out << QPoint(cell[0].toInt(), cell[1].toInt());
+        out << (cell.isArray() ? QVariant(QPoint(cell[0].toInt(), cell[1].toInt())) : QVariant());
     return out;
 }
 
-void Desktop::move(QAbstractItemModel *model, const QVariantList &rowsMoved, int byColumns, int byRows, int columns, int rows)
+void Desktop::move(QAbstractItemModel *model, const QList<QUrl> &files, QPoint by, int columns, int rows, const QString &screen)
 {
     QJsonArray moved;
-    for (const QVariant &row : rowsMoved)
-        moved << fileName(model, row.toInt());
+    for (const QUrl &file : files)
+        moved << file.fileName();
     ask({{u"do"_s, u"move"_s},
          {u"names"_s, moved},
          {u"all"_s, QJsonArray::fromStringList(names(model))},
-         {u"by"_s, QJsonArray{byColumns, byRows}},
+         {u"by"_s, QJsonArray{by.x(), by.y()}},
          {u"cols"_s, columns},
-         {u"rows"_s, rows}});
+         {u"rows"_s, rows},
+         {u"screen"_s, screenOf(screen)}});
     Q_EMIT changed();
 }
 
-void Desktop::expect(const QAbstractItemModel *model, const QList<QUrl> &files, int column, int row)
+void Desktop::expect(const QAbstractItemModel *model, const QList<QUrl> &files, QPoint cell, const QString &screen)
 {
     const QStringList here = names(model);
     QJsonArray coming;
@@ -94,7 +112,12 @@ void Desktop::expect(const QAbstractItemModel *model, const QList<QUrl> &files, 
         if (!file.fileName().isEmpty() && !here.contains(file.fileName()))
             coming << file.fileName();
     }
-    ask({{u"do"_s, u"expect"_s}, {u"names"_s, coming}, {u"at"_s, QJsonArray{column, row}}});
+    ask({{u"do"_s, u"expect"_s}, {u"names"_s, coming}, {u"at"_s, QJsonArray{cell.x(), cell.y()}}, {u"screen"_s, screenOf(screen)}});
+}
+
+void Desktop::coming(const QString &screen)
+{
+    ask({{u"do"_s, u"coming"_s}, {u"screen"_s, screenOf(screen)}});
 }
 
 void Desktop::renaming(const QAbstractItemModel *model, const QString &from, const QString &to)
@@ -114,7 +137,7 @@ int Desktop::next(const QVariantList &cells, int from, int x, int y) const
 {
     QJsonArray list;
     for (const QVariant &cell : cells)
-        list << QJsonArray{cell.toPoint().x(), cell.toPoint().y()};
+        list << (cell.isValid() ? QJsonValue(QJsonArray{cell.toPoint().x(), cell.toPoint().y()}) : QJsonValue());
     return int(raye_icons_next(QJsonDocument(list).toJson(QJsonDocument::Compact).constData(), uint32_t(qMax(0, from)), x, y));
 }
 
