@@ -32,6 +32,7 @@ Architecture: any
 Depends: raye-shell (>= 1.1.0~),
          raye-shell-api-2,
          labwc,
+         qt6-wayland,
          x-terminal-emulator,
          qml6-module-org-kde-draganddrop,
          qml6-module-org-kde-layershell,
