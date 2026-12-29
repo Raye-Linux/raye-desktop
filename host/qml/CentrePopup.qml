@@ -2,7 +2,6 @@
 // applet's own Centre (notifications over the calendar), bottom right
 // above the clock, fed from the shell's notification history.
 import QtQuick
-import org.kde.notificationmanager as NotificationManager
 import org.raye.desktop
 import org.raye.shell
 
@@ -12,8 +11,6 @@ Flyout {
     id: popup
 
     property date now: new Date()
-    // the history the clock's badge counts
-    property var badgeModel
     property int focusMinutes: 30
     layerName: "raye-centre"
     title: i18nd("raye_shell_clock", "Notifications")
@@ -24,8 +21,7 @@ Flyout {
     // the calendar alone: the notifications are with the quick settings
     property bool calendarOnly: false
     readonly property int focusRemaining: Logic.focusRemaining(ShellSettings.focusUntil, now)
-    readonly property bool doNotDisturb: Logic.dndActive(settings.notificationsInhibitedUntil, now,
-                                                         settings.notificationsInhibitedByApplication)
+    readonly property bool doNotDisturb: Logic.dndActive(Notifications.until, now, false)
 
     onOutsideClicked: close()
 
@@ -35,74 +31,38 @@ Flyout {
         function onReady(json) { popup.events = Logic.parseAgenda(json) }
     }
 
-    NotificationManager.Settings {
-        id: settings
-    }
-
-    NotificationManager.Notifications {
-        id: notifications
-        showExpired: true
-        showDismissed: true
-        showJobs: true
-        expandUnread: true
-        groupMode: NotificationManager.Notifications.GroupApplicationsFlat
-        sortMode: NotificationManager.Notifications.SortByTypeAndUrgency
-        urgencies: NotificationManager.Notifications.CriticalUrgency | NotificationManager.Notifications.NormalUrgency
-                   | (settings.lowPriorityHistory ? NotificationManager.Notifications.LowUrgency : 0)
-    }
-
-    // what the centre's buttons do, as in the clock applet
     QtObject {
         id: controller
 
-        function index(row) {
-            return notifications.index(row, 0)
-        }
-        function close(row) {
-            notifications.close(index(row))
-        }
-        function clearAll() {
-            notifications.clear(NotificationManager.Notifications.ClearExpired)
-            for (let row = notifications.count - 1; row >= 0; --row) {
-                const idx = index(row)
-                if (notifications.data(idx, NotificationManager.Notifications.TypeRole) === NotificationManager.Notifications.NotificationType
-                    && !notifications.data(idx, NotificationManager.Notifications.IsGroupRole))
-                    notifications.close(idx)
-            }
-        }
+        function close(row) { Notifications.dismiss(Notifications.idAt(row)) }
+        function clearAll() { Notifications.clearAll() }
         function invokeDefault(row) {
-            notifications.invokeDefaultAction(index(row), NotificationManager.Notifications.Close)
+            Notifications.invoke(Notifications.idAt(row), "default")
             popup.close()
         }
         function invokeAction(row, actionId) {
-            notifications.invokeAction(index(row), actionId, NotificationManager.Notifications.Close)
+            Notifications.invoke(Notifications.idAt(row), actionId)
         }
-        function killJob(row) {
-            notifications.killJob(index(row))
-        }
+        // The native model has no job rows. Retain the clock API 2 method.
+        function killJob(row) {}
         function toggleDnd() {
             if (popup.doNotDisturb) {
-                settings.notificationsInhibitedUntil = undefined
-                settings.revokeApplicationInhibitions()
-                ShellSettings.focusUntil = new Date(NaN)
+                stopFocus()
             } else {
-                const d = new Date()
-                d.setFullYear(d.getFullYear() + 100)
-                settings.notificationsInhibitedUntil = d
+                const until = new Date()
+                until.setFullYear(until.getFullYear() + 100)
+                Notifications.until = until
             }
-            settings.save()
         }
         function startFocus(minutes) {
             const until = new Date(Date.now() + minutes * 60000)
             popup.focusMinutes = minutes
             ShellSettings.focusUntil = until
-            settings.notificationsInhibitedUntil = until
-            settings.save()
+            Notifications.until = until
         }
         function stopFocus() {
             ShellSettings.focusUntil = new Date(NaN)
-            settings.notificationsInhibitedUntil = undefined
-            settings.save()
+            Notifications.until = new Date(NaN)
         }
         function openClock() {
             popup.close()
@@ -129,7 +89,7 @@ Flyout {
         anchors.bottomMargin: ShellTokens.flyoutGap - (item ? item.margin : 0)
         anchors.topMargin: ShellTokens.flyoutGap - (item ? item.margin : 0)
         onLoaded: {
-            item.model = notifications
+            item.model = Notifications
             item.controller = controller
             item.now = Qt.binding(() => popup.now)
             item.calendarAvailable = Agenda.available
@@ -159,8 +119,7 @@ Flyout {
             markRead()
     }
     function markRead() {
-        if (badgeModel)
-            badgeModel.lastRead = new Date()
+        Notifications.markRead()
     }
     function close() {
         if (visible && loader.item)

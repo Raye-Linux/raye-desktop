@@ -1,9 +1,8 @@
-// The Raye desktop shell on KWin: a taskbar and a wallpaper on every screen,
+// The Raye desktop shell on labwc: a taskbar and a wallpaper on every screen,
 // one Start, one quick settings panel, one notification centre, the toasts
 // and the volume display.
 import QtQuick
 import QtQuick.Window
-import org.kde.notificationmanager as NotificationManager
 import org.raye.desktop
 import org.raye.shell
 
@@ -22,7 +21,7 @@ Item {
     readonly property bool quickOpen: quick.open
     readonly property bool centreOpen: centre.open
     readonly property bool trayOpen: tray.open || trayMenu.opened
-    readonly property int unreadCount: history.unreadNotificationsCount
+    readonly property int unreadCount: Notifications.unread
     readonly property bool doNotDisturb: centre.doNotDisturb
     readonly property real focusFraction: Logic.focusFraction(centre.focusRemaining, centre.focusMinutes)
     // the Windows 10 look has its notifications over the quick settings
@@ -49,12 +48,6 @@ Item {
         id: systemLoader
         asynchronous: true
         source: Views.url("org.raye.quicksettings", "Backend.qml")
-    }
-
-    NotificationManager.Notifications {
-        id: history
-        showExpired: true
-        showDismissed: true
     }
 
     // --- screens -------------------------------------------------------------
@@ -117,27 +110,12 @@ Item {
     CentrePopup {
         id: centre
         now: desktopShell.now
-        badgeModel: history
         calendarOnly: desktopShell.actionCenter
     }
-    // The clock applet's own pop-ups, on the first screen. After the quick
-    // settings: opened the other way round, plasma-pa does not tell them
-    // which speaker is in use, and the volume is missing from the taskbar.
-    Loader {
-        id: toasts
-        active: systemLoader.status === Loader.Ready || systemLoader.status === Loader.Error
-        readonly property var panel: panels.count > 0 ? panels.objectAt(0) : null
-        source: Views.url("org.raye.clock", "toasts/Toasts.qml")
-        onLoaded: {
-            item.screenGeometry = Qt.binding(() => {
-                const s = panel ? panel.screen : null
-                return s ? Qt.rect(s.virtualX, s.virtualY, s.width, s.height) : Qt.rect(0, 0, 0, 0)
-            })
-            item.panelTop = Qt.binding(() => panel ? panel.y : 0)
-            item.centreOpen = Qt.binding(() => centre.open || (desktopShell.actionCenter && quick.open))
-            item.doNotDisturb = Qt.binding(() => centre.doNotDisturb)
-            item.window = Qt.binding(() => panel)
-        }
+    ToastPopup {
+        property var panel: panels.count > 0 ? panels.objectAt(0) : null
+        screen: panel ? panel.screen : Qt.application.screens[0]
+        suppressed: centre.open || (desktopShell.actionCenter && quick.open)
     }
     TrayPopup {
         id: tray

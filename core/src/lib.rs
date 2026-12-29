@@ -288,3 +288,37 @@ pub unsafe extern "C" fn raye_apps_lookup(apps: &apps::AppIndex, name: *const c_
 pub unsafe extern "C" fn raye_apps_drop(apps: *mut apps::AppIndex) {
     drop(Box::from_raw(apps));
 }
+
+/// # Safety
+/// The file is a C string. The callback and context stay valid until exit.
+#[no_mangle]
+pub unsafe extern "C" fn raye_notifications_open(
+    file: *const c_char, changed: Changed, context: *mut c_void,
+) -> *mut notifications::Notifications {
+    let host = Host(changed, context);
+    match notifications::Notifications::open(read(file).into(), move || host.tell()) {
+        Ok(server) => Box::into_raw(Box::new(server)),
+        Err(e) => {
+            eprintln!("raye-desktop: cannot start notifications: {e}");
+            std::ptr::null_mut()
+        }
+    }
+}
+
+/// # Safety
+/// The handle comes from raye_notifications_open. Free the result with raye_core_free.
+#[no_mangle]
+pub unsafe extern "C" fn raye_notifications_snapshot(server: *const notifications::Notifications) -> *mut c_char {
+    give(&server.as_ref().map(|s| s.snapshot()))
+}
+
+/// # Safety
+/// The handle comes from raye_notifications_open. Both strings are NUL-terminated.
+#[no_mangle]
+pub unsafe extern "C" fn raye_notifications_ask(
+    server: *const notifications::Notifications, what: *const c_char, id: u32, value: *const c_char,
+) {
+    if let Some(server) = server.as_ref() {
+        server.ask(read(what), id, read(value));
+    }
+}

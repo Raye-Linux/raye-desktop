@@ -16,7 +16,7 @@
 
 #include <KLocalizedQmlContext>
 
-#include <notificationmanager/server.h>
+#include "notifications.h"
 
 #include <QCommandLineParser>
 #include <QDBusConnection>
@@ -92,7 +92,7 @@ int main(int argc, char **argv)
 {
     // apps started from here inherit these; a closed one stops Electron apps
     RayeStdio::mend();
-    // Qt pins its Wayland windows to 0,0; KWin places the taskbar's previews
+    // Qt pins its Wayland windows to 0,0; labwc places the taskbar's previews
     // where this shell says
     qputenv("QT_WAYLAND_DISABLE_FIXED_POSITIONS", "1");
     // with widgets: the menus, "New" and Properties of the desktop's files
@@ -137,14 +137,15 @@ int main(int argc, char **argv)
 
     keepPictureAtCrash(app);
 
-    // Without KWin's window list there is no taskbar: end, and systemd starts
-    // the shell again, or Plasma's when that keeps failing.
+    // Without the compositor window list there is no taskbar: end, and systemd starts
+    // the shell again.
     if (!Core::self()->isOpen())
         return 1;
     QObject::connect(Core::self(), &Core::ended, &app, [] { QCoreApplication::exit(1); });
 
     // the notifications of every app come to this shell
-    NotificationManager::Server::self().init();
+    Notifications::registerViewAdapters();
+    Notifications::self();
 
     QQmlApplicationEngine engine;
     KLocalization::setupLocalizedContext(&engine);

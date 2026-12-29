@@ -24,7 +24,6 @@ find_package(Plasma ${PLASMA_MIN_VERSION} REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(GIO REQUIRED IMPORTED_TARGET gio-unix-2.0)
 find_package(Wayland REQUIRED COMPONENTS Client)
-find_package(LibNotificationManager ${PLASMA_MIN_VERSION} REQUIRED)
 
 set(CORE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/core)
 if(DEFINED ENV{CARGO_TARGET_DIR} AND IS_ABSOLUTE "$ENV{CARGO_TARGET_DIR}")
@@ -46,7 +45,7 @@ add_dependencies(core core_build)
 
 set(QT_QML_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/qml")
 set(_qml Shell.qml Panel.qml Wallpaper.qml Flyout.qml TaskController.qml TaskExtras.qml StartPopup.qml
-    QuickPopup.qml CentrePopup.qml OsdPopup.qml TrayButton.qml TrayIcon.qml TrayPopup.qml TrayMenu.qml
+    QuickPopup.qml CentrePopup.qml ToastPopup.qml OsdPopup.qml TrayButton.qml TrayIcon.qml TrayPopup.qml TrayMenu.qml
     DesktopIcons.qml DesktopIcon.qml shelllogic.js)
 set(_qml_files "")
 foreach(_file IN LISTS _qml)
@@ -61,7 +60,7 @@ qt_add_qml_module(raye-desktop-shell
     VERSION 1.0
     RESOURCE_PREFIX /qt/qml
     DEPENDENCIES QtQuick
-    SOURCES host/agenda.cpp host/agenda.h host/appinfo.cpp host/appinfo.h host/core.cpp host/core.h host/desktop.cpp host/desktop.h
+    SOURCES host/notifications.cpp host/notifications.h host/agenda.cpp host/agenda.h host/appinfo.cpp host/appinfo.h host/core.cpp host/core.h host/desktop.cpp host/desktop.h
         host/devices.cpp host/devices.h host/lastpicture.cpp host/lastpicture.h host/raye_desktop_core.h
         host/plasmascript.cpp host/plasmascript.h
         host/shellbus.cpp host/shellbus.h host/taskplaces.cpp host/taskplaces.h host/tasks.cpp host/tasks.h host/tray.cpp host/tray.h host/views.cpp host/views.h
@@ -72,7 +71,7 @@ set_target_properties(raye-desktop-shell PROPERTIES QT_QMLCACHEGEN_ARGUMENTS "--
 target_link_libraries(raye-desktop-shell PRIVATE core
     Qt6::Gui Qt6::Widgets Qt6::Qml Qt6::Quick Qt6::DBus
     KF6::ConfigCore KF6::CoreAddons KF6::I18n KF6::I18nQml PkgConfig::GIO KF6::WindowSystem
-    Wayland::Client Plasma::Plasma PW::LibNotificationManager)
+    Wayland::Client Plasma::Plasma)
 target_compile_definitions(raye-desktop-shell PRIVATE RAYE_CALENDAR_TOOL="${KDE_INSTALL_FULL_LIBEXECDIR}/raye-calendar-tool")
 install(TARGETS raye-desktop-shell ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
 
