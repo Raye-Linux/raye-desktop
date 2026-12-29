@@ -21,5 +21,5 @@ override_dh_auto_configure:
 override_dh_clean:
 	dh_clean -Xvendor/ debian/cargo-home/
 
-# started by plasma-core.target, never enabled by hand
+# Started by the labwc session autostart script
 override_dh_installsystemduser:
