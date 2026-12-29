@@ -16,8 +16,6 @@ Build-Depends: debhelper-compat (= 13),
                libkf6windowsystem-dev,
                libplasma-dev,
                libwayland-dev,
-               plasma-wayland-protocols,
-               qt6-base-private-dev,
                ninja-build,
                pkgconf,
                plasma-workspace-dev,
@@ -35,17 +33,13 @@ Package: raye-desktop-preview
 Architecture: any
 Depends: raye-shell (>= 1.1.0~),
          raye-shell-api-2,
-         kwin-wayland,
-         plasma-desktop (>= 4:6.6),
-         plasma-workspace (>= 4:6.6),
+         labwc,
          qml6-module-org-kde-draganddrop,
          qml6-module-org-kde-layershell,
          ${misc:Depends},
          ${shlibs:Depends}
-Breaks: plasma-workspace (>= 4:6.7~)
-Description: Raye's own desktop (preview)
- A second Raye session at sign-in, "Raye Desktop (preview)": the KWin
- window manager with Raye's own shell. The taskbar, Start, quick settings,
- clock and notifications are those of raye-shell. The usual Raye session stays the default and is not changed.
- .
- This is a preview for testing. Some parts of the desktop are missing.
+Description: Raye's own lightweight Wayland desktop (labwc)
+ The standalone Raye Linux Wayland session built on the labwc stacking
+ compositor, a Rust core, and a lightweight Qt Quick shell host using
+ raye-shell views for the taskbar, Start, quick settings, clock, tray,
+ clipboard history, and notifications.
