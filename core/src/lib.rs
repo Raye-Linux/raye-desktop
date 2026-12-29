@@ -8,6 +8,7 @@ pub mod clipboard;
 pub mod clips;
 pub mod icons;
 pub mod link;
+pub mod notifications;
 pub mod model;
 pub mod tray;
 pub mod tray_model;
