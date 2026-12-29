@@ -259,3 +259,31 @@ pub unsafe extern "C" fn raye_core_free(text: *mut c_char) {
         drop(CString::from_raw(text));
     }
 }
+
+/// # Safety
+/// `config` is a JSON pair of application directories and locale preferences.
+/// The host owns the index and drops it when the application database changes.
+#[no_mangle]
+pub unsafe extern "C" fn raye_apps_open(config: *const c_char) -> *mut apps::AppIndex {
+    let (roots, locales): (Vec<std::path::PathBuf>, Vec<String>) =
+        serde_json::from_str(read(config)).unwrap_or_default();
+    Box::into_raw(Box::new(apps::AppIndex::scan(&roots, &locales)))
+}
+
+/// # Safety
+/// `apps` is a live index. `name` is a C string. Free the result with raye_core_free.
+#[no_mangle]
+pub unsafe extern "C" fn raye_apps_lookup(apps: &apps::AppIndex, name: *const c_char, aliases: bool) -> *mut c_char {
+    let name = read(name);
+    let entry = if aliases { apps.find_by_app_id(name) } else { apps.by_id(name) };
+    give(&entry.map(|e| serde_json::json!({
+        "id": e.id, "name": e.name, "icon": e.icon, "path": apps.path(&e.id)
+    })))
+}
+
+/// # Safety
+/// The pointer must come from raye_apps_open and must no longer be in use.
+#[no_mangle]
+pub unsafe extern "C" fn raye_apps_drop(apps: *mut apps::AppIndex) {
+    drop(Box::from_raw(apps));
+}

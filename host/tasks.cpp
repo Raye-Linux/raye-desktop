@@ -4,9 +4,6 @@
 
 #include "core.h"
 
-#include <KIO/ApplicationLauncherJob>
-#include <KService>
-#include <KSycoca>
 
 #include <algorithm>
 
@@ -18,7 +15,7 @@ Tasks::Tasks(QObject *parent)
     connect(Core::self(), &Core::changed, this, &Tasks::refresh);
     connect(this, &Tasks::questionChanged, this, &Tasks::refresh);
     // an app installed or removed: its pin comes back or goes
-    connect(KSycoca::self(), &KSycoca::databaseChanged, this, &Tasks::refresh);
+    connect(&m_apps, &AppInfo::changed, this, &Tasks::refresh);
     refresh();
 }
 
@@ -250,12 +247,7 @@ QVariantMap Tasks::task(int i) const
 
 void Tasks::openUrls(int i, const QList<QUrl> &urls)
 {
-    const KService::Ptr app = KService::serviceByStorageId(desktopId(i));
-    if (!app || urls.isEmpty())
-        return;
-    auto *job = new KIO::ApplicationLauncherJob(app);
-    job->setUrls(urls);
-    job->start();
+    AppInfo::openUrls(desktopId(i), urls);
 }
 
 bool Tasks::isPinned(int i) const { return row(i).value("pinned"_L1).toBool(); }

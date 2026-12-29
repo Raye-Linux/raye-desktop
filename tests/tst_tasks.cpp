@@ -8,6 +8,7 @@
 #include <QAbstractItemModelTester>
 #include <QSignalSpy>
 #include <QTest>
+#include <QTemporaryDir>
 
 using namespace Qt::StringLiterals;
 
@@ -32,6 +33,28 @@ class TestTasks : public QObject
     }
 
 private Q_SLOTS:
+    void desktopIndex()
+    {
+        QTemporaryDir data;
+        QVERIFY(data.isValid());
+        const auto old = qgetenv("XDG_DATA_HOME");
+        qputenv("XDG_DATA_HOME", data.path().toUtf8());
+        QVERIFY(QDir(data.path()).mkdir(u"applications"_s));
+        QFile file(data.filePath(u"applications/org.raye.Test.desktop"_s));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write("[Desktop Entry]\nType=Application\nName=Raye Test\nIcon=raye-demo\nStartupWMClass=MyRayeWindow\nExec=true\n");
+        file.close();
+        AppInfo apps;
+        const auto entry = apps.forClass(u"myrayewindow"_s);
+        QCOMPARE(entry.value(u"id"_s).toString(), u"org.raye.Test.desktop"_s);
+        QCOMPARE(entry.value(u"icon"_s).toString(), u"raye-demo"_s);
+        QCOMPARE(apps.forDesktopId(u"org.raye.Test"_s), entry);
+        QVERIFY(apps.forDesktopId(u"myrayewindow"_s).isEmpty());
+        if (old.isNull())
+            qunsetenv("XDG_DATA_HOME");
+        else
+            qputenv("XDG_DATA_HOME", old);
+    }
     void rowsFollow()
     {
         Tasks t;

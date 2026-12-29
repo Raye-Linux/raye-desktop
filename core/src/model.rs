@@ -1,10 +1,10 @@
-//! The taskbar's rows, made from KWin's windows. No Wayland and no Qt here,
+//! The taskbar's rows, made from labwc's windows. No Wayland and no Qt here,
 //! so every rule has a test.
 
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 
-/// One window as KWin describes it.
+/// One window as labwc describes it.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Window {
     pub id: String,
@@ -25,7 +25,7 @@ pub struct Window {
     pub centre: (i32, i32),
     /// The screen it is on, as Desk::screens has them.
     pub screen: usize,
-    /// KWin has sent everything it knows about it.
+    /// labwc has sent everything it knows about it.
     pub ready: bool,
 }
 
@@ -39,7 +39,7 @@ fn screen_at(screens: &[Rect], (x, y): (i32, i32)) -> usize {
     (0..screens.len()).min_by_key(|&i| distance(&screens[i])).unwrap_or(0)
 }
 
-/// The desktop entry a window belongs to, found by the host (KService).
+/// The desktop entry a window belongs to, found by the Rust application index.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct App {
@@ -94,7 +94,7 @@ fn app_key(desktop_id: &str) -> String {
     desktop_id.strip_suffix(".desktop").unwrap_or(desktop_id).to_lowercase()
 }
 
-/// KWin's windows and what the taskbar remembers about them.
+/// labwc's windows and what the taskbar remembers about them.
 #[derive(Debug, Default)]
 pub struct Desk {
     windows: HashMap<String, Window>,

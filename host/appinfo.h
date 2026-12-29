@@ -1,11 +1,11 @@
 // Which app a window belongs to: its desktop entry, found from the class
-// Hyprland reports (the Wayland app id, or the X11 class).
+// labwc reports (the Wayland app id, or the X11 class).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #pragma once
 
-#include <QHash>
+#include <QUrl>
 #include <QObject>
 #include <QVariantMap>
 #include <qqmlregistration.h>
@@ -25,12 +25,14 @@ public:
     Q_INVOKABLE QVariantMap forClass(const QString &windowClass, const QString &initialClass = QString());
     // name and icon of an entry by its desktop id
     Q_INVOKABLE QVariantMap forDesktopId(const QString &desktopId);
-    // { address: entry } for hyprctl's client list
+    // { address: entry } for a client list
     Q_INVOKABLE QVariantMap forClients(const QVariantList &clients);
 
-    // the desktop id for a class, without the cache (tests)
+    // the desktop id for a class
     static QString lookup(const QString &windowClass);
 
-private:
-    QHash<QString, QVariantMap> m_cache;
+    static void openUrls(const QString &desktopId, const QList<QUrl> &urls);
+
+Q_SIGNALS:
+    void changed();
 };

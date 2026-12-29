@@ -9,6 +9,10 @@
 #include <cstdint>
 
 extern "C" {
+struct RayeApps;
+RayeApps *raye_apps_open(const char *config);
+char *raye_apps_lookup(const RayeApps *apps, const char *name, bool aliases);
+void raye_apps_drop(RayeApps *apps);
 struct RayeCore;
 RayeCore *raye_core_open(void (*changed)(void *), void *context);
 char *raye_core_windows(const RayeCore *core);

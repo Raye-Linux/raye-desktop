@@ -2,7 +2,7 @@
 
 #include "desktop.h"
 
-#include <KTerminalLauncherJob>
+#include <QProcess>
 
 #include <QAction>
 #include <QGuiApplication>
@@ -205,7 +205,6 @@ void Desktop::createNew(QObject *menu, const QString &id)
 
 void Desktop::openTerminal()
 {
-    auto *job = new KTerminalLauncherJob(QString());
-    job->setWorkingDirectory(QStandardPaths::writableLocation(QStandardPaths::DesktopLocation));
-    job->start();
+    QProcess::startDetached(QStringLiteral("x-terminal-emulator"), {},
+                            QStandardPaths::writableLocation(QStandardPaths::DesktopLocation));
 }
