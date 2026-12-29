@@ -4,6 +4,7 @@
 //! Rows and questions travel as JSON, a few hundred bytes when a window
 //! changes and nothing in between.
 
+pub mod apps;
 pub mod clipboard;
 pub mod clips;
 pub mod icons;
@@ -56,7 +57,7 @@ fn query(json: &str) -> Query {
     })
 }
 
-/// Null when KWin cannot be reached; the reason goes to stderr.
+/// Null when the compositor cannot be reached; the reason goes to stderr.
 #[no_mangle]
 pub extern "C" fn raye_core_open(changed: Changed, context: *mut c_void) -> *mut Link {
     let host = Host(changed, context);
@@ -141,7 +142,7 @@ pub unsafe extern "C" fn raye_core_toggle_desktop(link: *const Link) {
     }
 }
 
-/// False once KWin's side of the connection is gone; `changed` was called.
+/// False once the compositor's side of the connection is gone; `changed` was called.
 ///
 /// # Safety
 /// `link` comes from raye_core_open.
