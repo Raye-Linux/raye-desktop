@@ -201,7 +201,7 @@ mod tests {
         assert_eq!(Settings::read(&[]), Settings::default());
         let system = "[General]\nMaxClipItems[$i]=25\nNoEmptyClipboard=false\n".to_owned();
         let user = "[Actions]\nMaxClipItems=3\n[General]\nMaxClipItems=1\nKeepClipboardContents=false\n".to_owned();
-        assert_eq!(Settings::read(&[system.clone()]), Settings { max: 25, keep: true, hold: false });
+        assert_eq!(Settings::read(std::slice::from_ref(&system)), Settings { max: 25, keep: true, hold: false });
         assert_eq!(Settings::read(&[system, user]), Settings { max: 1, keep: false, hold: false });
         assert_eq!(Settings::read(&["[General]\nMaxClipItems=0".into()]).max, 1);
     }

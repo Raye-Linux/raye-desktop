@@ -364,7 +364,7 @@ fn from_plasma(text: &str) -> State {
     let sizes: HashMap<String, Vec<String>> = serde_json::from_str(&positions).unwrap_or_default();
     let last = general.get("lastResolution").and_then(|r| sizes.get(*r));
     if let Some(list) = last.or_else(|| sizes.iter().min_by_key(|(size, _)| size.as_str()).map(|(_, l)| l)) {
-        for icon in list.get(2..).unwrap_or_default().chunks_exact(3) {
+        for icon in list.get(2..).unwrap_or_default().as_chunks::<3>().0 {
             let (Ok(stripe), Ok(pos)) = (icon[1].parse::<i32>(), icon[2].parse::<i32>()) else { continue };
             let name = icon[0].rsplit('/').next().unwrap_or_default();
             if !name.is_empty() && (0..1000).contains(&stripe) && (0..1000).contains(&pos) {
