@@ -17,10 +17,16 @@ use wayland_client::globals::{registry_queue_init, GlobalListContents};
 use wayland_client::protocol::{wl_registry, wl_seat::WlSeat};
 use wayland_client::{event_created_child, Connection, Dispatch, EventQueue, Proxy, QueueHandle};
 use wayland_protocols::ext::data_control::v1::client::{
-    ext_data_control_device_v1::{self as device, ExtDataControlDeviceV1 as Device},
-    ext_data_control_manager_v1::ExtDataControlManagerV1 as Manager,
-    ext_data_control_offer_v1::{self as offer, ExtDataControlOfferV1 as Offer},
-    ext_data_control_source_v1::{self as source, ExtDataControlSourceV1 as Source},
+    ext_data_control_device_v1::{self as ext_device, ExtDataControlDeviceV1 as ExtDevice},
+    ext_data_control_manager_v1::ExtDataControlManagerV1 as ExtManager,
+    ext_data_control_offer_v1::{self as ext_offer, ExtDataControlOfferV1 as ExtOffer},
+    ext_data_control_source_v1::{self as ext_source, ExtDataControlSourceV1 as ExtSource},
+};
+use wayland_protocols_wlr::data_control::v1::client::{
+    zwlr_data_control_device_v1::{self as wlr_device, ZwlrDataControlDeviceV1 as WlrDevice},
+    zwlr_data_control_manager_v1::ZwlrDataControlManagerV1 as WlrManager,
+    zwlr_data_control_offer_v1::{self as wlr_offer, ZwlrDataControlOfferV1 as WlrOffer},
+    zwlr_data_control_source_v1::{self as wlr_source, ZwlrDataControlSourceV1 as WlrSource},
 };
 use zbus::object_server::SignalEmitter;
 
@@ -192,6 +198,85 @@ async fn serve(address: Option<&str>, service: Service) -> zbus::Result<zbus::Co
 
 // --- Wayland -----------------------------------------------------------------
 
+enum Manager {
+    Ext(ExtManager),
+    Wlr(WlrManager),
+}
+
+enum Device {
+    Ext(ExtDevice),
+    Wlr(WlrDevice),
+}
+
+#[derive(Clone, PartialEq)]
+enum Offer {
+    Ext(ExtOffer),
+    Wlr(WlrOffer),
+}
+
+#[derive(Clone, PartialEq)]
+enum Source {
+    Ext(ExtSource),
+    Wlr(WlrSource),
+}
+
+impl Manager {
+    fn get_data_device(&self, seat: &WlSeat, qh: &QueueHandle<State>) -> Device {
+        match self {
+            Manager::Ext(m) => Device::Ext(m.get_data_device(seat, qh, ())),
+            Manager::Wlr(m) => Device::Wlr(m.get_data_device(seat, qh, ())),
+        }
+    }
+    fn create_data_source(&self, qh: &QueueHandle<State>) -> Source {
+        match self {
+            Manager::Ext(m) => Source::Ext(m.create_data_source(qh, ())),
+            Manager::Wlr(m) => Source::Wlr(m.create_data_source(qh, ())),
+        }
+    }
+}
+
+impl Device {
+    fn set_selection(&self, source: Option<&Source>) {
+        match (self, source) {
+            (Device::Ext(d), Some(Source::Ext(s))) => d.set_selection(Some(s)),
+            (Device::Ext(d), None) => d.set_selection(None),
+            (Device::Wlr(d), Some(Source::Wlr(s))) => d.set_selection(Some(s)),
+            (Device::Wlr(d), None) => d.set_selection(None),
+            _ => {}
+        }
+    }
+}
+
+impl Offer {
+    fn receive(&self, mime_type: String, fd: std::os::fd::BorrowedFd<'_>) {
+        match self {
+            Offer::Ext(o) => o.receive(mime_type, fd),
+            Offer::Wlr(o) => o.receive(mime_type, fd),
+        }
+    }
+    fn destroy(&self) {
+        match self {
+            Offer::Ext(o) => o.destroy(),
+            Offer::Wlr(o) => o.destroy(),
+        }
+    }
+}
+
+impl Source {
+    fn offer(&self, mime_type: String) {
+        match self {
+            Source::Ext(s) => s.offer(mime_type),
+            Source::Wlr(s) => s.offer(mime_type),
+        }
+    }
+    fn destroy(&self) {
+        match self {
+            Source::Ext(s) => s.destroy(),
+            Source::Wlr(s) => s.destroy(),
+        }
+    }
+}
+
 /// What an app copied, before it is read.
 #[derive(Default)]
 struct Offered {
@@ -225,9 +310,15 @@ async fn run(places: Places) -> Result<(), String> {
     let connection = Connection::connect_to_env().map_err(|e| format!("no Wayland session: {e}"))?;
     let (globals, queue) = registry_queue_init::<State>(&connection).map_err(|e| e.to_string())?;
     let handle = queue.handle();
-    let manager: Manager = globals.bind(&handle, 1..=1, ()).map_err(|e| format!("KWin does not share the clipboard: {e}"))?;
-    let seat: WlSeat = globals.bind(&handle, 1..=1, ()).map_err(|e| e.to_string())?;
-    let device = manager.get_data_device(&seat, &handle, ());
+    let manager = if let Ok(ext) = globals.bind::<ExtManager, _, _>(&handle, 1..=1, ()) {
+        Manager::Ext(ext)
+    } else if let Ok(wlr) = globals.bind::<WlrManager, _, _>(&handle, 1..=2, ()) {
+        Manager::Wlr(wlr)
+    } else {
+        return Err("compositor exposes neither ext_data_control_manager_v1 nor zwlr_data_control_manager_v1".into());
+    };
+    let seat: WlSeat = globals.bind(&handle, 1..=9, ()).map_err(|e| e.to_string())?;
+    let device = manager.get_data_device(&seat, &handle);
 
     let shared = Arc::new(Mutex::new(Inner { clips: Clips::open(&places.history, places.read()), current: String::new() }));
     let (asks, asked) = async_channel::unbounded();
@@ -257,7 +348,7 @@ impl Clipboard {
         loop {
             queue.dispatch_pending(&mut self.state).map_err(|e| e.to_string())?;
             if self.state.ended {
-                return Err("KWin ended it".into());
+                return Err("compositor ended clipboard control".into());
             }
             if let Some(news) = self.state.news.take() {
                 if self.copied(news).await {
@@ -281,7 +372,7 @@ impl Clipboard {
                     if let Err(e) = guard.read() {
                         // woken for nothing is no fault
                         if !matches!(&e, wayland_client::backend::WaylandError::Io(e) if e.kind() == std::io::ErrorKind::WouldBlock) {
-                            return Err(format!("the link to KWin ended: {e}"));
+                            return Err(format!("the link to the compositor ended: {e}"));
                         }
                     }
                 }
@@ -351,7 +442,7 @@ impl Clipboard {
     /// Puts it on the clipboard, as our own.
     fn give(&mut self, formats: Formats) {
         let formats = Arc::new(formats);
-        let source = self.manager.create_data_source(&self.handle, ());
+        let source = self.manager.create_data_source(&self.handle);
         for format in formats.keys() {
             source.offer(format.clone());
         }
@@ -399,51 +490,101 @@ fn send(bytes: Arc<Vec<u8>>, to: OwnedFd) {
     let _ = std::thread::Builder::new().name("paste".into()).stack_size(64 * 1024).spawn(write);
 }
 
-impl Dispatch<Device, ()> for State {
-    fn event(state: &mut Self, _: &Device, event: device::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
+impl Dispatch<ExtDevice, ()> for State {
+    fn event(state: &mut Self, _: &ExtDevice, event: ext_device::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
         match event {
-            device::Event::DataOffer { id } => {
+            ext_device::Event::DataOffer { id } => {
                 state.coming.insert(id.id(), Vec::new());
             }
-            device::Event::Selection { id } => {
+            ext_device::Event::Selection { id } => {
                 let formats = id.as_ref().and_then(|o| state.coming.remove(&o.id())).unwrap_or_default();
-                if let Some(old) = state.news.replace(Offered { offer: id, formats }).and_then(|n| n.offer) {
+                if let Some(old) = state.news.replace(Offered { offer: id.map(Offer::Ext), formats }).and_then(|n| n.offer) {
                     old.destroy();
                 }
             }
             // what the middle button pastes is not ours to keep
-            device::Event::PrimarySelection { id: Some(offer) } => {
+            ext_device::Event::PrimarySelection { id: Some(offer) } => {
                 state.coming.remove(&offer.id());
                 offer.destroy();
             }
-            device::Event::Finished => state.ended = true,
+            ext_device::Event::Finished => state.ended = true,
             _ => {}
         }
     }
-    event_created_child!(State, Device, [device::EVT_DATA_OFFER_OPCODE => (Offer, ())]);
+    event_created_child!(State, ExtDevice, [ext_device::EVT_DATA_OFFER_OPCODE => (ExtOffer, ())]);
 }
 
-impl Dispatch<Offer, ()> for State {
-    fn event(state: &mut Self, offer: &Offer, event: offer::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
-        if let offer::Event::Offer { mime_type } = event {
+impl Dispatch<ExtOffer, ()> for State {
+    fn event(state: &mut Self, offer: &ExtOffer, event: ext_offer::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
+        if let ext_offer::Event::Offer { mime_type } = event {
             state.coming.entry(offer.id()).or_default().push(mime_type);
         }
     }
 }
 
-impl Dispatch<Source, ()> for State {
-    fn event(state: &mut Self, source: &Source, event: source::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
+impl Dispatch<ExtSource, ()> for State {
+    fn event(state: &mut Self, source: &ExtSource, event: ext_source::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
         match event {
-            source::Event::Send { mime_type, fd } => {
-                if let Some(bytes) = state.given.as_ref().filter(|(s, _)| s == source).and_then(|(_, f)| f.get(&mime_type)) {
+            ext_source::Event::Send { mime_type, fd } => {
+                if let Some(bytes) = state.given.as_ref().filter(|(s, _)| matches!(s, Source::Ext(es) if es == source)).and_then(|(_, f)| f.get(&mime_type)) {
                     send(bytes.clone(), fd);
                 }
             }
-            source::Event::Cancelled => {
-                if state.given.as_ref().is_some_and(|(s, _)| s == source) {
-                    state.given = None;
-                    source.destroy();
+            ext_source::Event::Cancelled
+                if state.given.as_ref().is_some_and(|(s, _)| matches!(s, Source::Ext(es) if es == source)) =>
+            {
+                state.given = None;
+                source.destroy();
+            }
+            _ => {}
+        }
+    }
+}
+
+impl Dispatch<WlrDevice, ()> for State {
+    fn event(state: &mut Self, _: &WlrDevice, event: wlr_device::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
+        match event {
+            wlr_device::Event::DataOffer { id } => {
+                state.coming.insert(id.id(), Vec::new());
+            }
+            wlr_device::Event::Selection { id } => {
+                let formats = id.as_ref().and_then(|o| state.coming.remove(&o.id())).unwrap_or_default();
+                if let Some(old) = state.news.replace(Offered { offer: id.map(Offer::Wlr), formats }).and_then(|n| n.offer) {
+                    old.destroy();
                 }
+            }
+            wlr_device::Event::PrimarySelection { id: Some(offer) } => {
+                state.coming.remove(&offer.id());
+                offer.destroy();
+            }
+            wlr_device::Event::Finished => state.ended = true,
+            _ => {}
+        }
+    }
+    event_created_child!(State, WlrDevice, [wlr_device::EVT_DATA_OFFER_OPCODE => (WlrOffer, ())]);
+}
+
+impl Dispatch<WlrOffer, ()> for State {
+    fn event(state: &mut Self, offer: &WlrOffer, event: wlr_offer::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
+        if let wlr_offer::Event::Offer { mime_type } = event {
+            state.coming.entry(offer.id()).or_default().push(mime_type);
+        }
+    }
+}
+
+impl Dispatch<WlrSource, ()> for State {
+    fn event(state: &mut Self, source: &WlrSource, event: wlr_source::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
+        match event {
+            wlr_source::Event::Send { mime_type, fd } => {
+                if let Some(bytes) = state.given.as_ref().filter(|(s, _)| matches!(s, Source::Wlr(ws) if ws == source)).and_then(|(_, f)| f.get(&mime_type)) {
+                    send(bytes.clone(), fd);
+                }
+            }
+            wlr_source::Event::Cancelled
+                if state.given.as_ref().is_some_and(|(s, _)| matches!(s, Source::Wlr(ws) if ws == source)) =>
+            {
+                state.given = None;
+                source.destroy();
             }
             _ => {}
         }
@@ -457,7 +598,7 @@ macro_rules! silent {
         }
     )*};
 }
-silent!(Manager => (), WlSeat => (), wl_registry::WlRegistry => GlobalListContents);
+silent!(ExtManager => (), WlrManager => (), WlSeat => (), wl_registry::WlRegistry => GlobalListContents);
 
 #[cfg(test)]
 mod tests {
