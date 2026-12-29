@@ -1,9 +1,10 @@
 //! The tray: the icons programs register with org.kde.StatusNotifierWatcher
-//! (kded6 keeps that list, as on Plasma, so both desktops find it), and their
+//! on the session bus, and their
 //! menus. One thread and one D-Bus connection, asleep until a program says
 //! something or the shell asks. A program that hangs only keeps its own icon
 //! waiting.
 
+use crate::tray_watcher::Watcher as NativeWatcher;
 use crate::tray_model::{self as model, Item, Properties, Row};
 use futures_lite::{future, StreamExt};
 use serde::Serialize;
@@ -159,10 +160,12 @@ impl Worker {
             dbus.add_match_rule(MatchRule::builder().msg_type(Type::Signal).interface(interface)?.build()).await?;
         }
         dbus.add_match_rule(
-            MatchRule::builder().msg_type(Type::Signal).sender(BUS)?.member("NameOwnerChanged")?.arg(0, WATCHER)?.build(),
+            MatchRule::builder().msg_type(Type::Signal).sender(BUS)?.member("NameOwnerChanged")?.build(),
         )
         .await?;
         self.bus().request_name(format!("org.kde.StatusNotifierHost-{}", std::process::id())).await?;
+        self.bus().object_server().at(WATCHER_PATH, NativeWatcher::default()).await?;
+        self.claim().await?;
         self.spawn(|w| async move { w.greet().await });
         loop {
             let event = future::or(async { Event::Message(messages.next().await) }, async { Event::Ask(asked.recv().await) });
@@ -180,13 +183,17 @@ impl Worker {
         self.bus().executor().spawn(work(self.clone()), "tray").detach();
     }
 
+    async fn claim(&self) -> zbus::Result<()> {
+        match self.bus().request_name_with_flags(WATCHER, zbus::fdo::RequestNameFlags::DoNotQueue.into()).await {
+            Ok(_) | Err(zbus::Error::NameTaken) => Ok(()),
+            Err(e) => Err(e),
+        }
+    }
+
     /// Says to the watcher that somebody shows the icons, and reads its list.
     async fn greet(&self) {
         let name = format!("org.kde.StatusNotifierHost-{}", std::process::id());
         if self.call(WATCHER, WATCHER_PATH, WATCHER, "RegisterStatusNotifierHost", &name).await.is_none() {
-            // not there: kded6 has it and loads it when asked. The answer is
-            // the watcher's name coming up (NameOwnerChanged).
-            self.call("org.kde.kded6", "/kded", "org.kde.kded6", "loadModule", &"statusnotifierwatcher").await;
             return;
         }
         let Some(answer) = self.call(WATCHER, WATCHER_PATH, PROPERTIES, "Get", &(WATCHER, "RegisteredStatusNotifierItems")).await
@@ -224,15 +231,24 @@ impl Worker {
                     self.spawn(|w| async move { w.read(key).await });
                 }
             }
-            BUS if member == "NameOwnerChanged" => {
-                let Ok((name, _, new)) = message.body().deserialize::<(String, String, String)>() else { return };
+            BUS if member == "NameOwnerChanged" && header.sender().is_some_and(|s| s.as_str() == BUS) => {
+                let Ok((name, old, new)) = message.body().deserialize::<(String, String, String)>() else { return };
                 if name != WATCHER {
+                    if !old.is_empty() {
+                        self.spawn(|w| async move {
+                            if let Ok(place) = w.bus().object_server().interface::<_, NativeWatcher>(WATCHER_PATH).await {
+                                let mut watcher = place.get_mut().await;
+                                let _ = watcher.lost(&name, &old, place.signal_emitter()).await;
+                            }
+                        });
+                    }
                     return;
                 }
                 if new.is_empty() {
                     // its icons go with it, and register again with the next one
                     *lock(&self.state) = State { menu: self.keep_menu(), ..State::default() };
                     (self.changed)();
+                    self.spawn(|w| async move { let _ = w.claim().await; });
                 } else {
                     self.spawn(|w| async move { w.greet().await });
                 }
@@ -465,10 +481,6 @@ mod tests {
         let (tell, heard) = mpsc::channel();
         let (clicked, clicks) = mpsc::channel();
         let (asked, own_menu) = mpsc::channel();
-        // the tray first: the watcher comes later, as at sign-in
-        let tray = Tray::open_at(Some(bus.1.clone()), move || {
-            let _ = tell.send(());
-        }).unwrap();
         let serve = |name: &'static str| zbus::blocking::connection::Builder::address(bus.1.as_str()).unwrap().name(name).unwrap();
         let program = serve("org.example.Chat")
             .serve_at("/Tray", Program("Chat".into(), asked))
@@ -479,6 +491,10 @@ mod tests {
             .unwrap();
         let key = "org.example.Chat/Tray";
         let watcher = serve(WATCHER).serve_at(WATCHER_PATH, Watcher(vec![key.into()])).unwrap().build().unwrap();
+        // An existing watcher remains authoritative until it leaves.
+        let tray = Tray::open_at(Some(bus.1.clone()), move || {
+            let _ = tell.send(());
+        }).unwrap();
         wait(&heard, "the icon", || tray.items().len() == 1);
         assert_eq!((tray.items()[0].title.as_str(), tray.items()[0].has_menu), ("Chat", true));
 
@@ -505,5 +521,36 @@ mod tests {
         drop(place);
         watcher.close().unwrap();
         wait(&heard, "the end of the watcher", || tray.items().is_empty());
+    }
+    #[test]
+    fn native_watcher_accepts_both_forms_and_removes_disconnected_items() {
+        let bus = Bus::start();
+        let (tell, heard) = mpsc::channel();
+        let tray = Tray::open_at(Some(bus.1.clone()), move || { let _ = tell.send(()); }).unwrap();
+        let (asked, _own_menu) = mpsc::channel();
+        let program = zbus::blocking::connection::Builder::address(bus.1.as_str()).unwrap()
+            .name("org.example.Chat").unwrap()
+            .serve_at("/Tray", Program("Chat".into(), asked.clone())).unwrap()
+            .serve_at("/StatusNotifierItem", Program("Mail".into(), asked)).unwrap()
+            .build().unwrap();
+        let daemon = zbus::blocking::fdo::DBusProxy::new(&program).unwrap();
+        wait(&heard, "the watcher name", || daemon.name_has_owner(WATCHER.try_into().unwrap()).unwrap());
+        let watcher = zbus::blocking::Proxy::new(&program, WATCHER, WATCHER_PATH, WATCHER).unwrap();
+        wait(&heard, "a native host", || watcher.get_property::<bool>("IsStatusNotifierHostRegistered").unwrap_or(false));
+        assert_eq!(watcher.get_property::<i32>("ProtocolVersion").unwrap(), 0);
+        for service in ["/Tray", "/Tray", "org.example.Chat"] {
+            watcher.call::<_, _, ()>("RegisterStatusNotifierItem", &service).unwrap();
+        }
+        assert!(watcher.call::<_, _, ()>("RegisterStatusNotifierItem", &"/invalid path").is_err());
+        assert!(watcher.call::<_, _, ()>("RegisterStatusNotifierItem", &WATCHER).is_err());
+        wait(&heard, "both native registrations", || tray.items().len() == 2);
+        let items: Vec<String> = watcher.get_property("RegisteredStatusNotifierItems").unwrap();
+        assert_eq!(items.len(), 2);
+        assert!(items.contains(&"org.example.Chat/StatusNotifierItem".to_string()));
+        program.release_name("org.example.Chat").unwrap();
+        wait(&heard, "well-known name released", || tray.items().len() == 1);
+        drop(watcher);
+        program.close().unwrap();
+        wait(&heard, "unique name released", || tray.items().is_empty());
     }
 }

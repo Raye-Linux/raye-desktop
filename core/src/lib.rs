@@ -13,6 +13,7 @@ pub mod notifications;
 pub mod model;
 pub mod tray;
 pub mod tray_model;
+mod tray_watcher;
 
 use icons::Icons;
 use link::{Action, Link};
