@@ -521,7 +521,13 @@ mod tests {
         drop(place);
         watcher.close().unwrap();
         wait(&heard, "the end of the watcher", || tray.items().is_empty());
+        let daemon = zbus::blocking::fdo::DBusProxy::new(&program).unwrap();
+        wait(&heard, "the native watcher taking over", || daemon.name_has_owner(WATCHER.try_into().unwrap()).unwrap());
+        let native = zbus::blocking::Proxy::new(&program, WATCHER, WATCHER_PATH, WATCHER).unwrap();
+        native.call::<_, _, ()>("RegisterStatusNotifierItem", &"/Tray").unwrap();
+        wait(&heard, "the icon after takeover", || tray.items().len() == 1);
     }
+
     #[test]
     fn native_watcher_accepts_both_forms_and_removes_disconnected_items() {
         let bus = Bus::start();

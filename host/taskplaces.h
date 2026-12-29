@@ -1,5 +1,5 @@
 // Taskbar button geometry hook for minimize animations.
-// Under labwc, minimize geometry is not bound to KWin's plasma-window-management.
+// The wlroots backend currently ignores minimize geometry.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 

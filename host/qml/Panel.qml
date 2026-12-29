@@ -167,12 +167,12 @@ Window {
                 width: panel.vertical ? bar.width : (item ? item.implicitWidth : 0)
                 height: panel.vertical ? (item ? item.implicitHeight : 0) : bar.height
                 source: Views.url("org.raye.start", "StartRow.qml")
-                // no taskbar without it: Plasma's shell is better than half of one
+                // Restart the shell if its taskbar could not load.
                 onStatusChanged: if (status === Loader.Error) Qt.exit(1)
                 onLoaded: {
                     item.startClicked.connect(() => panel.shell.toggle("start", panel))
                     item.searchClicked.connect(() => panel.shell.toggle("search", panel))
-                    item.taskViewClicked.connect(() => Launcher.invokeShortcut("kwin", "Overview"))
+                    item.taskViewClicked.connect(() => panel.shell.openTaskView(item, tasks.rows))
                     item.quickLinksRequested.connect(() => panel.shell.openQuickLinks(panel))
                 }
                 Binding {
@@ -206,7 +206,7 @@ Window {
                                       : Math.max(ShellTokens.buttonPitch, panel.width - panel.rightWidth - ShellTokens.edgeMargin
                                                  - (startRow.item ? startRow.item.width : 0) - ShellTokens.edgeMargin)
                 source: Views.url("org.raye.taskbar", "TaskBar.qml")
-                // no taskbar without it: Plasma's shell is better than half of one
+                // Restart the shell if its taskbar could not load.
                 onStatusChanged: if (status === Loader.Error) Qt.exit(1)
                 onLoaded: {
                     item.model = tasks.rows

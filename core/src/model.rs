@@ -410,7 +410,7 @@ mod tests {
     }
 
     #[test]
-    fn a_window_kwin_hides_or_has_not_finished_describing_is_left_out() {
+    fn a_window_the_compositor_hides_or_has_not_finished_describing_is_left_out() {
         let w = [("1", "a"), ("2", "b")];
         let mut d = desk(&w);
         d.window_mut("1").skip_taskbar = true;

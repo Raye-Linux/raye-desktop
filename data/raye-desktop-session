@@ -1,6 +1,6 @@
 #!/bin/sh
 # Raye Desktop session on labwc (wlroots): lightweight, native Wayland,
-# no KWin and no Plasma session services.
+# independent of Plasma session services.
 set -u
 
 CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/raye-labwc"

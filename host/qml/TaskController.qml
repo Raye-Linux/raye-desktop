@@ -15,7 +15,7 @@ QtObject {
     readonly property int revision: rows.revision
 
     // The buttons by place. A window can come to a button that does not move,
-    // so KWin is told again after every change, once it has settled.
+    // so refresh its geometry after every change, once it has settled.
     property var places: ({})
     function publishGeometry(i, item) { places[i] = item; settle.restart() }
     onRevisionChanged: settle.restart()

@@ -35,7 +35,7 @@ const PATH: &str = "/klipper";
 
 /// On what we put there ourselves, to know it again.
 const OURS: &str = "application/x-raye-clipboard";
-/// KWin keeps what an app copied meanwhile instead of this.
+/// The compositor keeps what an app copied meanwhile instead of this.
 const ONLY_IF_EMPTY: &str = "application/x-kde-onlyReplaceEmpty";
 /// A password manager says that this must not be remembered.
 const SECRET: &str = "x-kde-passwordManagerHint";

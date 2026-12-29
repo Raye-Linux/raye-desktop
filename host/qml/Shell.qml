@@ -131,7 +131,7 @@ Item {
 
     readonly property bool menuOpen: (quickLinks.item && quickLinks.item.opened) || (barMenu.item && barMenu.item.opened)
                                     || (clockMenu.item && clockMenu.item.opened)
-                                    || drivesOpen || false
+                                    || (taskView.item && taskView.item.opened) || drivesOpen || false
     readonly property bool drivesOpen: drivesMenu.item !== null && drivesMenu.item.opened
     Loader {
         id: quickLinks
@@ -223,6 +223,40 @@ Item {
     }
     Component { id: menuRow; RayeMenuItem {} }
     Component { id: menuLine; RayeMenuSeparator {} }
+    Loader {
+        id: taskView
+        active: false
+        sourceComponent: PanelMenu {}
+    }
+    function openTaskView(button, rows) {
+        closeFlyouts()
+        taskView.active = true
+        const menu = taskView.item
+        menu.clear()
+        let count = 0
+        for (let i = 0; i < rows.count; ++i) {
+            for (const win of rows.windowsOf(i)) {
+                const entry = menuRow.createObject(null, {
+                    text: win.title || rows.desktopId(i) || win.winId,
+                    "icon.name": win.icon || "application-x-executable"
+                })
+                // The taskbar can reorder while the menu is open.
+                entry.triggered.connect(() => {
+                    for (let row = 0; row < rows.count; ++row) {
+                        const child = rows.windowsOf(row).findIndex(w => w.winId === win.winId)
+                        if (child >= 0) {
+                            rows.activateWindow(row, child)
+                            return
+                        }
+                    }
+                })
+                menu.addItem(entry)
+                ++count
+            }
+        }
+        if (count)
+            menu.open(button, button.width / 2)
+    }
     function openDrives(button) {
         closeFlyouts()
         drivesMenu.active = true

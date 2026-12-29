@@ -37,7 +37,7 @@ public:
 
 Q_SIGNALS:
     void changed();
-    // KWin is gone: this program cannot show windows any more
+    // The Wayland compositor is gone: this program cannot show windows any more
     void ended();
 
 private:

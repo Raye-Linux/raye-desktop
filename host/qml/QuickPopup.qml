@@ -23,7 +23,7 @@ Flyout {
         focus: true
         source: Views.url("org.raye.quicksettings", "PanelFrame.qml")
         // the cards 12 px from the far corner of the free screen, on the bar's
-        // side (KWin keeps this window off the bar's own edge)
+        // side (the compositor keeps this window off the bar's own edge)
         readonly property int m: frame.item && frame.item.panel ? frame.item.panel.margin || 0 : 0
         readonly property var at: BarEdge.place(ShellTokens.barEdge, { x: 0, y: 0, width: popup.spaceWidth, height: popup.spaceHeight },
                                                 0, popup.fullSide ? 0 : ShellTokens.flyoutGap, width - 2 * m, height - 2 * m, "end", null,

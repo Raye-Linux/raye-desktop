@@ -33,7 +33,7 @@ public:
     QVariantList items() const { return m_items; }
 
     // `from` is what was clicked: its window vouches for the program's own
-    // window, which KWin would keep behind otherwise
+    // window, which the compositor would keep behind otherwise
     Q_INVOKABLE void activate(const QString &key, QQuickItem *from);
     Q_INVOKABLE void secondary(const QString &key, QQuickItem *from);
     // the program opens its own menu there

@@ -34,6 +34,8 @@ for file, text in qml.items():
     for name, what in re.findall(r"\b(ShellSettings|ShellTokens|Launcher|ActiveOutput|Motion)\.(\w+)", text):
         if what not in types[name.lower()]:
             wrong.append(f"{file} uses {name}.{what}: not in the list")
+    if re.search(r"""Launcher\.invokeShortcut\(\s*["']kwin["']""", text):
+        wrong.append(f"{file} requests a shortcut unavailable on labwc")
     # the views, by file
     for applet, view in re.findall(r'Views\.url\("([\w.]+)", "([\w./]+)"\)', text):
         if f"plasmoids/{applet}/contents/ui/{view}" not in give:

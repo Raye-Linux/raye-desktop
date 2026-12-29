@@ -144,7 +144,7 @@ void LastPicture::release()
         kill(pid, SIGKILL);
     unlink(s_file.data());
     // Our taskbar asks for its room after that: with two of them there for a
-    // moment, KWin leaves maximised windows one taskbar too short.
+    // moment, the compositor can leave maximised windows one taskbar too short.
     QTimer::singleShot(std::chrono::milliseconds(400), this, [this] {
         m_held = false;
         Q_EMIT heldChanged();
