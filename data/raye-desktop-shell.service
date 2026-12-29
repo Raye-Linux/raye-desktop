@@ -1,25 +1,16 @@
 [Unit]
 Description=Raye Desktop shell
-After=plasma-ksmserver.service plasma-kcminit.service
 PartOf=graphical-session.target
 ConditionEnvironment=RAYE_DESKTOP=1
-# a fourth crash in a minute: plasmashell takes over for the session
 StartLimitIntervalSec=60s
-StartLimitBurst=3
-OnFailure=raye-desktop-fallback.service
+StartLimitBurst=5
 
 [Service]
 Type=dbus
-# its own name: two units with one BusName make systemd refuse them both
 BusName=org.raye.Desktop
 ExecStart=/usr/bin/raye-desktop-shell
-# always: a shell that ends by itself loses its bus name first, and systemd
-# takes that for a normal end
 Restart=always
-# the crash file and the last picture outlive a crashed shell (lastpicture.h)
-KillMode=process
-# without it OnFailure= fires at the first crash, not the last
 RestartMode=direct
 RestartSec=200ms
 Slice=session.slice
-TimeoutStartSec=40s
+TimeoutStartSec=20s

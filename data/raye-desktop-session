@@ -1,21 +1,43 @@
 #!/bin/sh
-# The Raye Desktop (preview) session: Plasma's session with KWin, and Raye's
-# own shell in the place of plasmashell. RAYE_DESKTOP tells the two shells'
-# services which one runs; it must not outlive the session, or the next
-# Plasma sign-in would start without plasmashell.
-forget() { systemctl --user unset-environment RAYE_DESKTOP 2>/dev/null; }
-trap forget EXIT
+# Raye Desktop session on labwc (wlroots): lightweight, native Wayland,
+# no KWin and no Plasma session services.
+set -u
+
+CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/raye-labwc"
+SYSTEM_CONFIG="/usr/share/raye/desktop/labwc"
+THEMES_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/themes"
+
+# Seed user config directory from system defaults on first launch without clobbering user edits
+if [ ! -d "$CONFIG_DIR" ] && [ -d "$SYSTEM_CONFIG" ]; then
+    mkdir -p "$CONFIG_DIR"
+    cp -n "$SYSTEM_CONFIG/rc.xml" "$SYSTEM_CONFIG/menu.xml" \
+          "$SYSTEM_CONFIG/environment" "$SYSTEM_CONFIG/autostart" "$CONFIG_DIR/" 2>/dev/null || true
+    chmod +x "$CONFIG_DIR/autostart" 2>/dev/null || true
+fi
+
+# Make Raye labwc themes visible to labwc via XDG_DATA_DIRS
+export XDG_DATA_DIRS="/usr/share/raye/desktop/labwc:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+export XDG_CURRENT_DESKTOP="Raye:wlroots"
+export XDG_SESSION_TYPE="wayland"
+export XDG_SESSION_DESKTOP="raye"
 export RAYE_DESKTOP=1
-startplasma-wayland &
-session=$!
-# sh runs a trap only once the program in front is done: the session is in the
-# back, so that being told to end reaches it at once
-trap 'kill -TERM "$session" 2>/dev/null' HUP INT TERM
-wait "$session"
+
+cleanup() {
+    systemctl --user stop raye-desktop-shell.service 2>/dev/null || true
+    systemctl --user unset-environment RAYE_DESKTOP WAYLAND_DISPLAY 2>/dev/null || true
+}
+trap cleanup EXIT
+
+USE_DIR="$CONFIG_DIR"
+[ -f "$USE_DIR/rc.xml" ] || USE_DIR="$SYSTEM_CONFIG"
+
+labwc -C "$USE_DIR" &
+compositor=$!
+trap 'kill -TERM "$compositor" 2>/dev/null' HUP INT TERM
+wait "$compositor"
 status=$?
-# the first wait ends with the signal, not with the session
-while kill -0 "$session" 2>/dev/null; do
-    wait "$session"
+while kill -0 "$compositor" 2>/dev/null; do
+    wait "$compositor"
     status=$?
 done
 exit "$status"

@@ -1,0 +1,152 @@
+<?xml version="1.0"?>
+<openbox_config xmlns="http://openbox.org/3.4/rc">
+  <core>
+    <decoration>server</decoration>
+    <gap>0</gap>
+    <adaptiveSync>fullscreen</adaptiveSync>
+    <allowTearing>no</allowTearing>
+    <autoEnableOutputs>yes</autoEnableOutputs>
+    <reuseOutputMode>yes</reuseOutputMode>
+    <xwaylandPersistence>yes</xwaylandPersistence>
+  </core>
+
+  <theme>
+    <name>RayeNight</name>
+    <icon>Raye</icon>
+    <cornerRadius>8</cornerRadius>
+    <keepBorder>yes</keepBorder>
+    <dropShadows>yes</dropShadows>
+    <titlebar>
+      <layout>:iconify,maximize,close</layout>
+      <showTitle>yes</showTitle>
+    </titlebar>
+    <font place="ActiveWindow">
+      <name>sans</name>
+      <size>10</size>
+      <weight>normal</weight>
+    </font>
+    <font place="InactiveWindow">
+      <name>sans</name>
+      <size>10</size>
+      <weight>normal</weight>
+    </font>
+  </theme>
+
+  <placement>
+    <policy>center</policy>
+  </placement>
+
+  <snapping>
+    <range>8</range>
+    <topMaximize>yes</topMaximize>
+    <notifyClient>always</notifyClient>
+    <overlay>
+      <enabled>yes</enabled>
+      <delay>
+        <inner>250</inner>
+        <outer>250</outer>
+      </delay>
+    </overlay>
+  </snapping>
+
+  <windowSwitcher show="yes" preview="yes" outlines="yes" allWorkspaces="no">
+    <fields>
+      <field content="trimmed_identifier" width="25%" />
+      <field content="title" width="75%" />
+    </fields>
+  </windowSwitcher>
+
+  <windowRules>
+    <windowRule identifier="calamares" serverDecoration="no">
+      <action name="ToggleFullscreen" />
+    </windowRule>
+    <windowRule identifier="fl64.exe" serverDecoration="yes" />
+  </windowRules>
+
+  <keyboard>
+    <numlock>on</numlock>
+
+    <!-- Raye shell toggles -->
+    <keybind key="Super_L" onRelease="yes">
+      <action name="Execute" command="raye-desktop-shell --toggle start" />
+    </keybind>
+    <keybind key="C-Escape">
+      <action name="Execute" command="raye-desktop-shell --toggle start" />
+    </keybind>
+    <keybind key="W-s">
+      <action name="Execute" command="raye-desktop-shell --toggle search" />
+    </keybind>
+    <keybind key="W-q">
+      <action name="Execute" command="raye-desktop-shell --toggle search" />
+    </keybind>
+    <keybind key="W-a">
+      <action name="Execute" command="raye-desktop-shell --toggle quick" />
+    </keybind>
+    <keybind key="W-n">
+      <action name="Execute" command="raye-desktop-shell --toggle centre" />
+    </keybind>
+    <keybind key="W-v">
+      <action name="Execute" command="raye-desktop-shell --toggle clipboard" />
+    </keybind>
+    <keybind key="W-d">
+      <action name="Execute" command="raye-desktop-shell --toggle desktop" />
+    </keybind>
+
+    <!-- Taskbar quick activation (Win+1..9) -->
+    <keybind key="W-1"><action name="Execute" command="raye-desktop-shell --activate-task 1" /></keybind>
+    <keybind key="W-2"><action name="Execute" command="raye-desktop-shell --activate-task 2" /></keybind>
+    <keybind key="W-3"><action name="Execute" command="raye-desktop-shell --activate-task 3" /></keybind>
+    <keybind key="W-4"><action name="Execute" command="raye-desktop-shell --activate-task 4" /></keybind>
+    <keybind key="W-5"><action name="Execute" command="raye-desktop-shell --activate-task 5" /></keybind>
+    <keybind key="W-6"><action name="Execute" command="raye-desktop-shell --activate-task 6" /></keybind>
+    <keybind key="W-7"><action name="Execute" command="raye-desktop-shell --activate-task 7" /></keybind>
+    <keybind key="W-8"><action name="Execute" command="raye-desktop-shell --activate-task 8" /></keybind>
+    <keybind key="W-9"><action name="Execute" command="raye-desktop-shell --activate-task 9" /></keybind>
+
+    <!-- Raye system apps (Windows-style shortcuts) -->
+    <keybind key="W-i"><action name="Execute" command="raye-settings" /></keybind>
+    <keybind key="W-e"><action name="Execute" command="dolphin" /></keybind>
+    <keybind key="W-r"><action name="Execute" command="raye-run" /></keybind>
+    <keybind key="W-p"><action name="Execute" command="raye-project" /></keybind>
+    <keybind key="W-period"><action name="Execute" command="raye-inputpanel" /></keybind>
+    <keybind key="W-semicolon"><action name="Execute" command="raye-inputpanel" /></keybind>
+    <keybind key="C-S-Escape"><action name="Execute" command="raye-taskmanager" /></keybind>
+    <keybind key="W-S-s"><action name="Execute" command="spectacle -r" /></keybind>
+    <keybind key="W-S-Print"><action name="Execute" command="spectacle -r" /></keybind>
+
+    <!-- Window management -->
+    <keybind key="A-Tab"><action name="NextWindow" /></keybind>
+    <keybind key="A-S-Tab"><action name="PreviousWindow" /></keybind>
+    <keybind key="A-F4"><action name="Close" /></keybind>
+    <keybind key="W-Left"><action name="SnapToEdge" direction="left" /></keybind>
+    <keybind key="W-Right"><action name="SnapToEdge" direction="right" /></keybind>
+    <keybind key="W-Up"><action name="ToggleMaximize" /></keybind>
+    <keybind key="W-Down"><action name="Iconify" /></keybind>
+
+    <!-- Audio & brightness keys -->
+    <keybind key="XF86AudioRaiseVolume">
+      <action name="Execute" command="sh -c 'wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+ &amp;&amp; raye-desktop-shell --osd volume'" />
+    </keybind>
+    <keybind key="XF86AudioLowerVolume">
+      <action name="Execute" command="sh -c 'wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%- &amp;&amp; raye-desktop-shell --osd volume'" />
+    </keybind>
+    <keybind key="XF86AudioMute">
+      <action name="Execute" command="sh -c 'wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle &amp;&amp; raye-desktop-shell --osd volume'" />
+    </keybind>
+    <keybind key="XF86MonBrightnessUp">
+      <action name="Execute" command="sh -c 'brightnessctl set +5% &amp;&amp; raye-desktop-shell --osd brightness'" />
+    </keybind>
+    <keybind key="XF86MonBrightnessDown">
+      <action name="Execute" command="sh -c 'brightnessctl set 5%- &amp;&amp; raye-desktop-shell --osd brightness'" />
+    </keybind>
+  </keyboard>
+
+  <mouse>
+    <default />
+    <context name="Titlebar">
+      <mousebind button="Left" action="DoubleClick">
+        <action name="ToggleMaximize" />
+      </mousebind>
+    </context>
+  </mouse>
+</openbox_config>
