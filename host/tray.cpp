@@ -3,6 +3,7 @@
 #include "tray.h"
 
 #include <KWaylandExtras>
+#include <kwindowsystem_version.h>
 #include <QFuture>
 #include <QIcon>
 #include <QImage>
@@ -92,9 +93,13 @@ void Tray::activate(const QString &key, QQuickItem *from)
         ask(Activate, key, at.x(), at.y());
         return;
     }
+#if KWINDOWSYSTEM_VERSION >= QT_VERSION_CHECK(6, 16, 0)
     KWaylandExtras::xdgActivationToken(from->window(), QString()).then(this, [this, key, at](const QString &token) {
         ask(Activate, key, at.x(), at.y(), token);
     });
+#else
+    ask(Activate, key, at.x(), at.y());
+#endif
 }
 
 void Tray::secondary(const QString &key, QQuickItem *from)

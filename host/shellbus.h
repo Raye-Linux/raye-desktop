@@ -32,9 +32,12 @@ public:
 
 public Q_SLOTS:
     void Toggle(const QString &what) { Q_EMIT toggle(what); }
+    void ActivateTask(int index) { Q_EMIT activateTask(index); }
+    void Osd(const QString &what) { Q_EMIT osd(what); }
 
 Q_SIGNALS:
     void toggle(const QString &what);
+    void activateTask(int index);
     void osd(const QString &what);
     // a display with its own words: `value` is a percentage or a text, `screen`
     // the one it is about (empty: the one with the focus)

@@ -1,5 +1,5 @@
-# raye-desktop: Raye's own desktop shell on KWin (preview).
-#   core/   Rust: KWin's windows and desktops, the taskbar's rows
+# raye-desktop: Raye's own desktop shell on labwc (wlroots).
+#   core/   Rust: labwc's windows, outputs, tray, clipboard and taskbar rows
 #   host/   C++ and QML: the windows of the shell, on Qt and LayerShellQt
 #   data/   the session and its services
 # The views (taskbar, Start, quick settings, clock) are not here: they are
@@ -9,8 +9,8 @@ cmake_minimum_required(VERSION 3.22)
 project(raye-desktop LANGUAGES C CXX)
 
 set(QT_MIN_VERSION "6.8.0")
-set(KF6_MIN_VERSION "6.18.0")
-set(PLASMA_MIN_VERSION "6.6.0")
+set(KF6_MIN_VERSION "6.13.0")
+set(PLASMA_MIN_VERSION "6.3.0")
 
 find_package(ECM ${KF6_MIN_VERSION} REQUIRED NO_MODULE)
 set(CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
@@ -18,12 +18,10 @@ include(KDEInstallDirs6)
 include(KDECMakeSettings)
 include(KDECompilerSettings NO_POLICY_SCOPE)
 
-find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Core Gui GuiPrivate Widgets Qml Quick DBus Test)
+find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Core Gui Widgets Qml Quick DBus Test)
 find_package(KF6 ${KF6_MIN_VERSION} REQUIRED COMPONENTS Config CoreAddons I18n KIO Service WindowSystem)
 find_package(Plasma ${PLASMA_MIN_VERSION} REQUIRED)
 find_package(Wayland REQUIRED COMPONENTS Client)
-find_package(WaylandScanner REQUIRED)
-find_package(PlasmaWaylandProtocols REQUIRED)
 find_package(LibNotificationManager ${PLASMA_MIN_VERSION} REQUIRED)
 
 set(CORE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/core)
@@ -65,10 +63,8 @@ qt_add_qml_module(raye-desktop-shell
 # bytecode only: Qt 6.10's C++ for calls on Folder View's model (refresh,
 # paste, undo from the menu) goes through a null pointer and ends the shell
 set_target_properties(raye-desktop-shell PROPERTIES QT_QMLCACHEGEN_ARGUMENTS "--only-bytecode")
-ecm_add_wayland_client_protocol(raye-desktop-shell PRIVATE_CODE
-    PROTOCOL ${PLASMA_WAYLAND_PROTOCOLS_DIR}/plasma-window-management.xml BASENAME plasma-window-management)
 target_link_libraries(raye-desktop-shell PRIVATE core
-    Qt6::Gui Qt6::GuiPrivate Qt6::Widgets Qt6::Qml Qt6::Quick Qt6::DBus
+    Qt6::Gui Qt6::Widgets Qt6::Qml Qt6::Quick Qt6::DBus
     KF6::ConfigCore KF6::CoreAddons KF6::I18n KF6::I18nQml KF6::KIOGui KF6::Service KF6::WindowSystem
     Wayland::Client Plasma::Plasma PW::LibNotificationManager)
 target_compile_definitions(raye-desktop-shell PRIVATE RAYE_CALENDAR_TOOL="${KDE_INSTALL_FULL_LIBEXECDIR}/raye-calendar-tool")
@@ -77,12 +73,11 @@ install(TARGETS raye-desktop-shell ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
 install(FILES data/org.raye.desktopshell.desktop DESTINATION ${KDE_INSTALL_APPDIR})
 install(FILES data/raye-desktop.desktop DESTINATION ${KDE_INSTALL_DATADIR}/wayland-sessions)
 install(PROGRAMS data/raye-desktop-session DESTINATION ${KDE_INSTALL_BINDIR})
-install(FILES data/raye-desktop-shell.service data/raye-desktop-fallback.service
+install(FILES data/raye-desktop-shell.service
     DESTINATION ${KDE_INSTALL_SYSTEMDUSERUNITDIR})
-install(FILES data/plasma-plasmashell.service.d/raye-desktop.conf
-    DESTINATION ${KDE_INSTALL_SYSTEMDUSERUNITDIR}/plasma-plasmashell.service.d)
-install(FILES data/raye-taskbar-sync.service.d/raye-desktop.conf
-    DESTINATION ${KDE_INSTALL_SYSTEMDUSERUNITDIR}/raye-taskbar-sync.service.d)
+install(DIRECTORY data/labwc
+    DESTINATION ${KDE_INSTALL_DATADIR}/raye/desktop
+    USE_SOURCE_PERMISSIONS)
 
 ki18n_install(po)
 

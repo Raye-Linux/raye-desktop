@@ -166,7 +166,7 @@ Item {
         function launch(id) { Launcher.launch(id) }
         function settings(page) { Launcher.openSettings(page) }
         function search() { desktopShell.toggle("search", null) }
-        function desktop() { Launcher.invokeShortcut("kwin", "Show Desktop") }
+        function desktop() { Core.toggleDesktop() }
         function sessions() { return start.sessions() }
         function power(action) { start.power(action) }
     }
@@ -290,7 +290,28 @@ Item {
 
     Connections {
         target: ShellBus
-        function onToggle(what) { desktopShell.toggle(what, null) }
+        function onToggle(what) {
+            if (what === "desktop") {
+                Core.toggleDesktop()
+            } else if (what === "clipboard") {
+                AppInfo.runAction("org.raye.inputpanel", "Clipboard")
+            } else if (what === "quicklinks") {
+                desktopShell.openQuickLinks(null)
+            } else if (what === "taskbar") {
+                const p = desktopShell.activePanel()
+                if (p)
+                    p.takeKeys()
+            } else if (what === "centre" && desktopShell.actionCenter) {
+                desktopShell.toggle("quick", null)
+            } else {
+                desktopShell.toggle(what, null)
+            }
+        }
+        function onActivateTask(index) {
+            const p = desktopShell.activePanel()
+            if (p && p.taskBarItem)
+                p.taskBarItem.activateTaskAtIndex(index)
+        }
         function onOsd(what) {
             const p = desktopShell.activePanel()
             osd.show(what, p ? p.screen : null)
@@ -302,85 +323,4 @@ Item {
         }
     }
 
-    // --- keys ----------------------------------------------------------------
-    // The same actions, under the same names, as on Plasma: a key changed in
-    // Settings works in both desktops.
-    component Key: GlobalShortcut {
-        property string opens
-        onActivated: desktopShell.toggle(opens, null)
-    }
-    // the lone Win key: Plasma's own action for it, which the user may have moved
-    Key {
-        name: "activate application launcher"
-        text: i18nd("plasmashell", "Activate Application Launcher")
-        sequence: "Meta; Alt+F1"
-        opens: "start"
-    }
-    Key {
-        name: "raye-start"
-        text: i18nd("raye_shell_start", "Open Start")
-        sequence: "Ctrl+Esc"
-        opens: "start"
-    }
-    Key {
-        name: "raye-search"
-        text: i18nd("raye_shell_start", "Open Search")
-        sequence: "Meta+S"
-        opens: "search"
-    }
-    Key {
-        name: "raye-search-q"
-        text: i18nd("raye_shell_start", "Open Search (second shortcut)")
-        sequence: "Meta+Q"
-        opens: "search"
-    }
-    GlobalShortcut {
-        name: "raye-quick-links"
-        text: i18nd("raye_shell_start", "Open the quick link menu")
-        sequence: "Meta+X"
-        onActivated: desktopShell.openQuickLinks(null)
-    }
-    GlobalShortcut {
-        name: "raye-focus-taskbar"
-        text: i18nd("raye_shell_taskbar", "Move the focus to the taskbar")
-        sequence: "Meta+T"
-        onActivated: {
-            const p = desktopShell.activePanel()
-            if (p)
-                p.takeKeys()
-        }
-    }
-    Key {
-        name: "raye-quick-settings"
-        text: i18nd("raye_shell_quicksettings", "Open quick settings")
-        sequence: "Meta+A"
-        opens: "quick"
-    }
-    Key {
-        name: "raye-notifications"
-        text: i18nd("raye_shell_clock", "Notifications")
-        sequence: "Meta+N"
-        opens: desktopShell.actionCenter ? "quick" : "centre"
-    }
-    // Klipper's own key on Plasma; here Raye's panel shows the history
-    GlobalShortcut {
-        name: "show-on-mouse-pos"
-        text: i18ndc("klipper", "@action:inmenu", "Show Clipboard Items at Mouse Position")
-        sequence: "Meta+V"
-        onActivated: AppInfo.runAction("org.raye.inputpanel", "Clipboard")
-    }
-    Instantiator {
-        model: 9
-        delegate: GlobalShortcut {
-            required property int index
-            name: "activate task manager entry " + (index + 1)
-            text: i18nd("plasmashell", "Activate Task Manager Entry %1", index + 1)
-            sequence: "Meta+" + (index + 1)
-            onActivated: {
-                const p = desktopShell.activePanel()
-                if (p && p.taskBarItem)
-                    p.taskBarItem.activateTaskAtIndex(index)
-            }
-        }
-    }
 }

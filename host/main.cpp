@@ -1,10 +1,11 @@
-// raye-desktop-shell: Raye's own desktop shell on KWin, in place of
-// plasmashell in the "Raye Desktop (preview)" session. It puts the Raye
+// raye-desktop-shell: Raye's own desktop shell on labwc (wlroots). It puts the Raye
 // views (the files of the installed raye-shell) in layer-shell windows and
 // feeds them from the Rust core.
 //
 //   raye-desktop-shell                 run the shell
-//   raye-desktop-shell --toggle WHAT   start, search, quick, centre
+//   raye-desktop-shell --toggle WHAT         start, search, quick, centre, clipboard, desktop, quicklinks, taskbar
+//   raye-desktop-shell --activate-task N     1..9
+//   raye-desktop-shell --osd WHAT            volume, brightness, ...
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -37,11 +38,11 @@ using namespace std::chrono_literals;
 
 namespace
 {
-int toggle(const QString &what)
+int callShell(const QString &method, const QVariantList &args)
 {
     QDBusMessage call = QDBusMessage::createMethodCall(QString::fromLatin1(ShellBus::service), QString::fromLatin1(ShellBus::path),
-                                                       QStringLiteral("org.raye.Desktop"), QStringLiteral("Toggle"));
-    call.setArguments({what});
+                                                       QStringLiteral("org.raye.Desktop"), method);
+    call.setArguments(args);
     const QDBusMessage reply = QDBusConnection::sessionBus().call(call, QDBus::Block, 2000);
     if (reply.type() != QDBusMessage::ErrorMessage)
         return 0;
@@ -54,16 +55,6 @@ bool own(const char *name)
     const QDBusReply<QDBusConnectionInterface::RegisterServiceReply> reply = QDBusConnection::sessionBus().interface()->registerService(
         QString::fromLatin1(name), QDBusConnectionInterface::DontQueueService, QDBusConnectionInterface::DontAllowReplacement);
     return reply.isValid() && reply.value() == QDBusConnectionInterface::ServiceRegistered;
-}
-
-// the sign-in splash goes away when the desktop says it is there
-void endSplash()
-{
-    QDBusMessage call = QDBusMessage::createMethodCall(QStringLiteral("org.kde.KSplash"), QStringLiteral("/KSplash"),
-                                                       QStringLiteral("org.kde.KSplash"), QStringLiteral("setStage"));
-    call.setArguments({QStringLiteral("desktop")});
-    call.setAutoStartService(false);
-    QDBusConnection::sessionBus().send(call);
 }
 
 // a crash keeps the last picture on the screen until the next shell is there
@@ -106,31 +97,43 @@ int main(int argc, char **argv)
     qputenv("QT_WAYLAND_DISABLE_FIXED_POSITIONS", "1");
     // with widgets: the menus, "New" and Properties of the desktop's files
     QApplication app(argc, argv);
-    // The name the keys are kept under: the same keys in both desktops, with
-    // the user's own changes, and neither desktop keeps one from the other
-    app.setApplicationName(QStringLiteral("plasmashell"));
-    // KWin reads the interfaces it may use from this entry
+    app.setApplicationName(QStringLiteral("raye-desktop-shell"));
     app.setDesktopFileName(QStringLiteral("org.raye.desktopshell"));
     app.setQuitOnLastWindowClosed(false);
 
     QCommandLineParser parser;
     parser.addHelpOption();
     const QCommandLineOption toggleOption(QStringLiteral("toggle"), QStringLiteral("Open or close a part of the shell."), QStringLiteral("what"));
+    const QCommandLineOption taskOption(QStringLiteral("activate-task"), QStringLiteral("Activate taskbar entry (1..9)."), QStringLiteral("index"));
+    const QCommandLineOption osdOption(QStringLiteral("osd"), QStringLiteral("Show on-screen display."), QStringLiteral("what"));
     parser.addOption(toggleOption);
+    parser.addOption(taskOption);
+    parser.addOption(osdOption);
     parser.process(app);
     if (parser.isSet(toggleOption))
-        return toggle(parser.value(toggleOption));
+        return callShell(QStringLiteral("Toggle"), {parser.value(toggleOption)});
+    if (parser.isSet(taskOption)) {
+        bool ok = false;
+        const int idx = parser.value(taskOption).toInt(&ok);
+        if (!ok || idx < 1 || idx > 9) {
+            qWarning("raye-desktop-shell: --activate-task expects 1..9");
+            return 1;
+        }
+        return callShell(QStringLiteral("ActivateTask"), {idx - 1});
+    }
+    if (parser.isSet(osdOption))
+        return callShell(QStringLiteral("Osd"), {parser.value(osdOption)});
 
     if (!QDBusConnection::sessionBus().isConnected()) {
         qWarning("raye-desktop-shell: no session bus");
         return 1;
     }
-    // Before anything is drawn: two shells would stack two taskbars. Plasma's
-    // name too, so plasmashell and this one never run together.
-    if (!own(ShellBus::service) || !own(ShellBus::plasmaService)) {
+    if (!own(ShellBus::service)) {
         qWarning("raye-desktop-shell: a desktop shell is already running");
         return 1;
     }
+    // Optional compatibility bus name for tools expecting org.kde.plasmashell
+    own(ShellBus::plasmaService);
 
     keepPictureAtCrash(app);
 
@@ -150,7 +153,6 @@ int main(int argc, char **argv)
     engine.loadFromModule("org.raye.desktop", "Shell");
     // read by now; the apps started from here must not get it
     qunsetenv("QT_WAYLAND_DISABLE_FIXED_POSITIONS");
-    endSplash();
     openClipboard();
     trimHeap(app);
     return app.exec();

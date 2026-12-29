@@ -91,6 +91,12 @@
     <keybind key="W-d">
       <action name="Execute" command="raye-desktop-shell --toggle desktop" />
     </keybind>
+    <keybind key="W-x">
+      <action name="Execute" command="raye-desktop-shell --toggle quicklinks" />
+    </keybind>
+    <keybind key="W-t">
+      <action name="Execute" command="raye-desktop-shell --toggle taskbar" />
+    </keybind>
 
     <!-- Taskbar quick activation (Win+1..9) -->
     <keybind key="W-1"><action name="Execute" command="raye-desktop-shell --activate-task 1" /></keybind>
