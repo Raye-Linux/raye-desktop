@@ -4,5 +4,5 @@ Description=The Raye Desktop session on labwc
 # started by hand: they come with this one, which the autostart file starts
 # once labwc is up and raye-desktop-session stops when labwc ends.
 BindsTo=graphical-session.target
-Wants=graphical-session-pre.target xdg-desktop-autostart.target raye-desktop-shell.service
+Wants=graphical-session-pre.target xdg-desktop-autostart.target raye-desktop-shell.service raye-desktop-idle.service
 After=graphical-session-pre.target

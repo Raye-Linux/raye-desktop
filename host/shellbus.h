@@ -4,6 +4,7 @@
 //                                               and the wallpaper from Settings
 //                          /org/kde/osdService  the volume and brightness displays,
 //                                               asked for by the media key and power services
+//   org.freedesktop.ScreenSaver                 lock, and keep the screen on
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -11,6 +12,8 @@
 
 #include <QDBusConnection>
 #include <QDBusContext>
+#include <QDBusServiceWatcher>
+#include <QHash>
 #include <QObject>
 #include <QRect>
 #include <QVariant>
@@ -58,6 +61,40 @@ public Q_SLOTS:
 
 Q_SIGNALS:
     void launcher();
+};
+
+// org.freedesktop.ScreenSaver: Start's Lock, and the apps that keep the screen
+// on. The lock itself is not in this process (raye-desktop-lock).
+class ScreenSaverBus : public QObject, protected QDBusContext
+{
+    Q_OBJECT
+    Q_CLASSINFO("D-Bus Interface", "org.freedesktop.ScreenSaver")
+
+public:
+    static constexpr const char *service = "org.freedesktop.ScreenSaver";
+
+    // `folder` is where raye-desktop-lock looks for `awake` and keeps `locked`
+    explicit ScreenSaverBus(const QString &folder, QObject *parent = nullptr);
+
+public Q_SLOTS:
+    void Lock() { Q_EMIT lock(); }
+    bool GetActive() const;
+    uint Inhibit(const QString &app, const QString &reason);
+    void UnInhibit(uint cookie);
+
+Q_SIGNALS:
+    void lock();
+    // the rules for an idle screen are others now
+    void awakeChanged();
+
+private:
+    void left(const QString &caller);
+    void update();
+
+    QString m_folder;
+    QDBusServiceWatcher m_callers;
+    QHash<uint, QString> m_awake; // cookie -> who asked
+    uint m_last = 0;
 };
 
 // The levels of the sound are read from the sound server, not from the call,

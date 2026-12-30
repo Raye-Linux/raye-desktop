@@ -8,6 +8,10 @@
 #include <KConfigGroup>
 #include <KLocalizedString>
 
+#include <QDBusMessage>
+#include <QDir>
+#include <QFile>
+#include <QProcess>
 #include <QStandardPaths>
 
 using namespace Qt::StringLiterals;
@@ -21,11 +25,71 @@ ShellBus::ShellBus(QObject *parent)
     connect(levels, &OsdBus::asked, this, &ShellBus::osd);
     connect(levels, &OsdBus::told, this, &ShellBus::osdOf);
 
+    auto *saver = new ScreenSaverBus(QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation) + u"/raye-desktop"_s, this);
+    connect(saver, &ScreenSaverBus::lock, this, [] { QProcess::startDetached(u"raye-desktop-lock"_s, {}); });
+    connect(saver, &ScreenSaverBus::awakeChanged, this, [] {
+        QProcess::startDetached(u"systemctl"_s, {u"--user"_s, u"--no-block"_s, u"try-restart"_s, u"raye-desktop-idle.service"_s});
+    });
+
     // main() holds the names already; the objects come once the QML can answer
     QDBusConnection session = QDBusConnection::sessionBus();
     session.registerObject(QString::fromLatin1(path), this, QDBusConnection::ExportAllSlots);
     session.registerObject(QStringLiteral("/PlasmaShell"), plasma, QDBusConnection::ExportAllSlots);
     session.registerObject(QStringLiteral("/org/kde/osdService"), levels, QDBusConnection::ExportAllSlots);
+    session.registerObject(QStringLiteral("/ScreenSaver"), saver, QDBusConnection::ExportAllSlots);
+    session.registerObject(QStringLiteral("/org/freedesktop/ScreenSaver"), saver, QDBusConnection::ExportAllSlots);
+}
+
+ScreenSaverBus::ScreenSaverBus(const QString &folder, QObject *parent)
+    : QObject(parent)
+    , m_folder(folder)
+{
+    m_callers.setConnection(QDBusConnection::sessionBus());
+    m_callers.setWatchMode(QDBusServiceWatcher::WatchForUnregistration);
+    connect(&m_callers, &QDBusServiceWatcher::serviceUnregistered, this, &ScreenSaverBus::left);
+    update(); // a shell that crashed may have left `awake`
+}
+
+bool ScreenSaverBus::GetActive() const { return QFile::exists(m_folder + u"/locked"_s); }
+
+uint ScreenSaverBus::Inhibit(const QString &, const QString &)
+{
+    const QString caller = calledFromDBus() ? message().service() : QString();
+    m_awake.insert(++m_last, caller);
+    if (!caller.isEmpty())
+        m_callers.addWatchedService(caller);
+    update();
+    return m_last;
+}
+
+void ScreenSaverBus::UnInhibit(uint cookie)
+{
+    m_awake.remove(cookie);
+    update();
+}
+
+// an app that ends without a word does not keep the screen on for ever
+void ScreenSaverBus::left(const QString &caller)
+{
+    m_callers.removeWatchedService(caller);
+    m_awake.removeIf([&](const auto &one) { return one.value() == caller; });
+    update();
+}
+
+void ScreenSaverBus::update()
+{
+    const QString file = m_folder + u"/awake"_s;
+    if (m_awake.isEmpty() == !QFile::exists(file))
+        return;
+    if (m_awake.isEmpty()) {
+        QFile::remove(file);
+    } else {
+        QDir().mkpath(m_folder);
+        QFile mark(file);
+        if (!mark.open(QIODevice::WriteOnly))
+            qWarning("raye-desktop-shell: the screen cannot be kept on: %s", qPrintable(mark.errorString()));
+    }
+    Q_EMIT awakeChanged();
 }
 
 QString PlasmaShellBus::evaluateScript(const QString &script)

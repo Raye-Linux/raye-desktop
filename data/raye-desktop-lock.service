@@ -1,0 +1,16 @@
+[Unit]
+Description=Raye Desktop lock screen
+ConditionEnvironment=RAYE_DESKTOP=1
+PartOf=graphical-session.target
+# never gives up: the screens are covered until the right password
+StartLimitIntervalSec=0
+
+[Service]
+# ready once every screen is locked: sleep waits for it
+Type=notify
+NotifyAccess=all
+ExecStart=/usr/bin/raye-desktop-lock --run
+Restart=on-failure
+RestartSec=300ms
+TimeoutStartSec=15s
+Slice=session.slice

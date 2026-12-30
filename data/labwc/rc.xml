@@ -120,6 +120,7 @@
 
     <!-- Raye system apps (Windows-style shortcuts) -->
     <keybind key="W-i"><action name="Execute" command="raye-settings" /></keybind>
+    <keybind key="W-l"><action name="Execute" command="raye-desktop-lock" /></keybind>
     <keybind key="W-e"><action name="Execute" command="dolphin" /></keybind>
     <keybind key="W-r"><action name="Execute" command="raye-run" /></keybind>
     <keybind key="W-p"><action name="Execute" command="raye-project" /></keybind>

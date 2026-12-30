@@ -1,0 +1,11 @@
+[Unit]
+Description=Raye Desktop: lock and darken an unused screen, lock before sleep
+ConditionEnvironment=RAYE_DESKTOP=1
+PartOf=graphical-session.target
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/bin/raye-desktop-lock --idle
+Restart=on-failure
+RestartSec=2s
+Slice=session.slice

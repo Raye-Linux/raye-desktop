@@ -136,6 +136,7 @@ int main(int argc, char **argv)
     }
     // Optional compatibility bus name for tools expecting org.kde.plasmashell
     own(ShellBus::plasmaService);
+    own(ScreenSaverBus::service);
 
     keepPictureAtCrash(app);
 

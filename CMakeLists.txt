@@ -78,11 +78,11 @@ install(TARGETS raye-desktop-shell ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
 
 install(FILES data/org.raye.desktopshell.desktop DESTINATION ${KDE_INSTALL_APPDIR})
 install(FILES data/raye-desktop.desktop DESTINATION ${KDE_INSTALL_DATADIR}/wayland-sessions)
-install(PROGRAMS data/raye-desktop-session DESTINATION ${KDE_INSTALL_BINDIR})
+install(PROGRAMS data/raye-desktop-session data/raye-desktop-lock DESTINATION ${KDE_INSTALL_BINDIR})
 install(FILES data/raye-portals.conf DESTINATION ${KDE_INSTALL_DATADIR}/xdg-desktop-portal)
-install(FILES data/raye-desktop-shell.service data/raye-desktop-session.target
+install(FILES data/raye-desktop-shell.service data/raye-desktop-session.target data/raye-desktop-lock.service data/raye-desktop-idle.service
     DESTINATION ${KDE_INSTALL_SYSTEMDUSERUNITDIR})
-install(DIRECTORY data/labwc
+install(DIRECTORY data/labwc data/lock
     DESTINATION ${KDE_INSTALL_DATADIR}/raye/desktop
     USE_SOURCE_PERMISSIONS)
 

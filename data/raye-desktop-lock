@@ -1,0 +1,87 @@
+#!/bin/sh
+# The lock of the labwc session.
+#
+#   raye-desktop-lock         lock; back once every screen is locked
+#   raye-desktop-lock --run   the lock screen (raye-desktop-lock.service)
+#   raye-desktop-lock --idle  lock when nobody is there and before sleep
+#                             (raye-desktop-idle.service)
+#
+# labwc itself holds the lock: when the lock screen ends any other way than by
+# the right password, every screen stays covered, no key reaches an app, and
+# the service brings the lock screen back.
+set -u
+
+SYSTEM="${RAYE_LOCK_DATA:-/usr/share/raye/desktop/lock}"
+MADE="${XDG_RUNTIME_DIR:?}/raye-desktop"
+
+# power GROUP KEY DEFAULT: one of Raye Settings' choices for the screen
+power() {
+    value=$(awk -v group="$1" -v key="$2" '
+        /^\[/ { inside = ($0 == group); next }
+        inside && index($0, key "=") == 1 { value = substr($0, length(key) + 2) }
+        END { print value }' "${XDG_CONFIG_HOME:-$HOME/.config}/powerdevilrc" 2>/dev/null)
+    printf '%s' "${value:-$3}"
+}
+
+words() {
+    text='PIN or password'
+    fail='That password is not right'
+    case "${LANGUAGE:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}}" in
+    fr*) text='Code PIN ou mot de passe' fail="Ce mot de passe n'est pas le bon" ;;
+    # Machine translation (2026-12), please review.
+    de*) text='PIN oder Kennwort' fail='Das Kennwort ist falsch' ;;
+    es*) text='PIN o contraseña' fail='La contraseña no es correcta' ;;
+    hu*) text='PIN-kód vagy jelszó' fail='Helytelen jelszó' ;;
+    it*) text='PIN o password' fail='La password non è corretta' ;;
+    pt*) text='PIN ou senha' fail='A senha está incorreta' ;;
+    ru*) text='PIN-код или пароль' fail='Неверный пароль' ;;
+    uk*) text='PIN-код або пароль' fail='Неправильний пароль' ;;
+    esac
+    sed -e "s|PIN or password|$text|" -e "s|That password is not right|$fail|" "$SYSTEM/hyprlock.conf"
+}
+
+# locker WORD COMMAND...: runs it, says "ready" at the line with WORD (swaylock
+# only writes an empty one, once it has locked), and prints how it ended
+locker() {
+    word=$1
+    shift
+    {
+        { "$@" 2>&1 3>&-; echo $? >&3; } | while IFS= read -r line; do
+            case $line in *"$word"*) systemd-notify --ready ;; esac
+            printf '%s\n' "$line" >&2
+        done
+    } 3>&1
+}
+
+case "${1:-}" in
+--run)
+    mkdir -p "$MADE" && words > "$MADE/hyprlock.conf"
+    : > "$MADE/locked"
+    status=$(locker onLockLocked stdbuf -oL hyprlock -c "$MADE/hyprlock.conf")
+    # without it, or when it breaks: the plain one, never an open screen
+    [ "$status" = 0 ] || status=$(locker '' sh -c 'exec swaylock -c 0e0a17 -R 1 2>/dev/null')
+    [ "$status" = 0 ] || exit 1
+    rm -f "$MADE/locked"
+    ;;
+--idle)
+    dark='wlopm --off "*"'
+    light='wlopm --on "*"'
+    lock=raye-desktop-lock
+    set -- before-sleep "$lock" after-resume "$light" lock "$lock"
+    # a film or a call asked to keep the screen on (shellbus.cpp)
+    if [ ! -e "$MADE/awake" ]; then
+        if [ "$(power '[AC][Display]' TurnOffDisplayWhenIdle true)" != false ]; then
+            after=$(power '[AC][Display]' TurnOffDisplayIdleTimeoutSec 600 | tr -cd 0-9)
+            [ "${after:-0}" -ge 30 ] || after=600
+            [ "$(power '[AC][Display]' LockBeforeTurnOffDisplay true)" = false ] || dark="$lock; $dark"
+            set -- "$@" timeout "$after" "$dark" resume "$light"
+        fi
+        # once locked it goes dark after a minute
+        set -- "$@" timeout 60 "[ ! -e '$MADE/locked' ] || wlopm --off '*'" resume "$light"
+    fi
+    exec swayidle -w "$@"
+    ;;
+*)
+    exec systemctl --user start raye-desktop-lock.service
+    ;;
+esac
