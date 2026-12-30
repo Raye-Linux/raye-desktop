@@ -10,6 +10,8 @@ raye-desktop (0.2.0) resolute; urgency=medium
   * Task View and Show desktop work from their keys on every screen.
   * Menus and window previews open where they belong, and notifications leave
     the open quick settings free.
+  * Win+V and Win+. paste what is picked, and close when another window or the
+    desktop gets the keys.
   * On PCs without 3D the shell draws with Qt's software renderer, which takes
     far less memory.
 

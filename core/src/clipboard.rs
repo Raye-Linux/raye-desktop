@@ -176,6 +176,13 @@ struct Service {
     panel: Option<PathBuf>,
 }
 
+fn runs(pid: u32, program: &Path) -> bool {
+    std::fs::read_link(format!("/proc/{pid}/exe")).is_ok_and(|exe| {
+        // updated while it runs
+        exe == *program || exe.to_str().and_then(|e| e.strip_suffix(" (deleted)")).is_some_and(|e| program == Path::new(e))
+    })
+}
+
 impl Service {
     /// The panel, and not another program that uses Klipper's calls or took
     /// the panel's name while it is not running.
@@ -186,10 +193,7 @@ impl Service {
             return false;
         }
         let Ok(pid) = dbus.get_connection_unix_process_id(sender.clone().into()).await else { return false };
-        std::fs::read_link(format!("/proc/{pid}/exe")).is_ok_and(|exe| {
-            // updated while it runs
-            exe == *program || exe.to_str().and_then(|e| e.strip_suffix(" (deleted)")).is_some_and(|e| program == Path::new(e))
-        })
+        runs(pid, program)
     }
 }
 
@@ -217,7 +221,8 @@ impl Service {
         let panel = self.is_panel(&header, bus).await;
         let (changed, pick, back) = {
             let mut inner = lock(&self.shared);
-            let refilled = panel && inner.refill.as_mut().is_some_and(|r| r.takes(&text, Instant::now()));
+            // it looks before an emoji, never while it puts the others back
+            let refilled = panel && !inner.looked && inner.refill.as_mut().is_some_and(|r| r.takes(&text, Instant::now()));
             let pick = panel && !refilled;
             if pick {
                 inner.refill = None;
@@ -250,6 +255,7 @@ impl Service {
         {
             let mut inner = lock(&self.shared);
             inner.refill = panel.then(|| Refill::new(inner.clips.texts(), Instant::now()));
+            inner.looked = false;
             inner.clips.clear();
         }
         let _ = Service::updated(&to).await;
@@ -773,6 +779,13 @@ mod tests {
     }
 
     #[test]
+    fn the_name_alone_does_not_make_a_program_the_panel() {
+        let me = std::process::id();
+        assert!(runs(me, &std::env::current_exe().unwrap()));
+        assert!(!runs(me, Path::new(PANEL_PROGRAM)));
+    }
+
+    #[test]
     fn what_the_panel_puts_back_is_no_pick_even_on_a_slow_pc() {
         let history = ["new", "middle", "old"].map(str::to_owned);
         let start = Instant::now();
@@ -859,6 +872,17 @@ mod tests {
             assert!(matches!(asked.recv_blocking(), Ok(Do::Copy(t)) if t == text), "{text} is pasted");
         }
         assert_eq!(proxy.call::<_, _, Vec<String>>("getClipboardHistoryMenu", &()).unwrap(), ["three", "one"]);
+        // an emoji right after is still one, and leaves nothing behind
+        picks.call::<_, _, String>("getClipboardContents", &()).unwrap();
+        picks.call::<_, _, ()>("setClipboardContents", &("\u{1f600}",)).unwrap();
+        assert!(matches!(asked.recv_blocking(), Ok(Do::Paste { back: true, .. })));
+        // a look that led to nothing does not make a delete paste
+        picks.call::<_, _, String>("getClipboardContents", &()).unwrap();
+        picks.call::<_, _, ()>("clearClipboardHistory", &()).unwrap();
+        for text in ["one", "three"] {
+            picks.call::<_, _, ()>("setClipboardContents", &(text,)).unwrap();
+            assert!(matches!(asked.recv_blocking(), Ok(Do::Copy(t)) if t == text), "{text} is pasted");
+        }
         // and picks work again a moment later
         std::thread::sleep(AT_ONCE);
         picks.call::<_, _, ()>("setClipboardContents", &("one",)).unwrap();
