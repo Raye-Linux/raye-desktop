@@ -26,3 +26,6 @@ msgstr "Trotzdem beenden"
 
 msgid "Some apps are still open"
 msgstr "Einige Apps sind noch geöffnet"
+
+msgid "The PC could not be shut down or restarted"
+msgstr "Der PC konnte nicht heruntergefahren oder neu gestartet werden"

@@ -26,3 +26,6 @@ msgstr "Всё равно завершить"
 
 msgid "Some apps are still open"
 msgstr "Некоторые приложения ещё открыты"
+
+msgid "The PC could not be shut down or restarted"
+msgstr "Не удалось выключить или перезагрузить компьютер"

@@ -26,3 +26,6 @@ msgstr "Encerrar mesmo assim"
 
 msgid "Some apps are still open"
 msgstr "Alguns aplicativos ainda estão abertos"
+
+msgid "The PC could not be shut down or restarted"
+msgstr "Não foi possível desligar ou reiniciar o PC"

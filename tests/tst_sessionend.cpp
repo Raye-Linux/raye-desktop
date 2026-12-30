@@ -4,7 +4,9 @@
 
 #include "sessionend.h"
 
+#include <QFile>
 #include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QTest>
 
 using namespace Qt::StringLiterals;
@@ -55,6 +57,39 @@ private Q_SLOTS:
         QCOMPARE(held[0][1].toStringList(), QStringList{u"Kate"_s});
         QVERIFY(!finished.wait(500));
         QCOMPARE(held.count(), 1);
+    }
+
+    // a notify-send that gives its number and is pressed once `press` exists
+    void onlyTheLastQuestionCountsAndNotForLong()
+    {
+        QTemporaryDir dir;
+        QFile fake(dir.path() + u"/notify-send"_s);
+        QVERIFY(fake.open(QIODevice::WriteOnly));
+        fake.write("#!/bin/sh\necho 7\nwhile [ ! -e " + dir.path().toUtf8() + "/press ]; do sleep 0.05; done\necho anyway\n");
+        fake.close();
+        fake.setPermissions(QFile::ReadOwner | QFile::ExeOwner);
+        const QByteArray path = qgetenv("PATH");
+        qputenv("PATH", QByteArray(dir.path().toUtf8() + ':' + path));
+        const auto press = [&] { return QFile(dir.path() + u"/press"_s).open(QIODevice::WriteOnly); };
+
+        StillOpen still(1500);
+        QSignalSpy anyway(&still, &StillOpen::anyway);
+        still.ask(SessionEnd::ShutDown, {u"Kate"_s});
+        still.ask(SessionEnd::SignOut, {u"Kate"_s});
+        QTest::qWait(300);
+        QVERIFY(press());
+        QVERIFY(anyway.wait(1000));
+        QTest::qWait(300);
+        QCOMPARE(anyway.count(), 1);
+        QCOMPARE(anyway[0][0].value<SessionEnd::How>(), SessionEnd::SignOut);
+
+        QVERIFY(QFile::remove(dir.path() + u"/press"_s));
+        still.ask(SessionEnd::Restart, {u"Kate"_s});
+        QTest::qWait(1800);
+        QVERIFY(press());
+        QTest::qWait(400);
+        QCOMPARE(anyway.count(), 1); // too late
+        qputenv("PATH", path);
     }
 };
 

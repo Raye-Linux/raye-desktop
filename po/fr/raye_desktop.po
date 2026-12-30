@@ -26,3 +26,6 @@ msgstr "Mettre fin quand même"
 
 msgid "Some apps are still open"
 msgstr "Des applications sont encore ouvertes"
+
+msgid "The PC could not be shut down or restarted"
+msgstr "Le PC n'a pas pu être éteint ou redémarré"

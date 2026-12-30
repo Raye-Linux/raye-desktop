@@ -8,6 +8,8 @@
 #pragma once
 
 #include <QObject>
+#include <QPointer>
+#include <QProcess>
 #include <QStringList>
 #include <QTimer>
 
@@ -43,6 +45,7 @@ public Q_SLOTS:
     void saveSession() { } // labwc has no windows to restore
 
 Q_SIGNALS:
+    void began();
     // every window is closed
     void finished(SessionEnd::How how);
     // these are still open, perhaps with something to save: nothing ends
@@ -57,6 +60,28 @@ private:
     int m_patience;
     int m_waited = 0;
     How m_how = SignOut;
+};
+
+// The notification that names the apps still open, with "End anyway". Only the
+// last one counts, and only for a minute: an old button must not end a session
+// somebody works in again.
+class StillOpen : public QObject
+{
+    Q_OBJECT
+
+public:
+    explicit StillOpen(int patience = 60000, QObject *parent = nullptr);
+
+    void ask(SessionEnd::How how, const QStringList &apps);
+    void drop();
+
+Q_SIGNALS:
+    void anyway(SessionEnd::How how);
+
+private:
+    QPointer<QProcess> m_question;
+    QByteArray m_said; // the number of the notification, then the button
+    QTimer m_patience;
 };
 
 // Start's menu was the question already: these begin at once.
