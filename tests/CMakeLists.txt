@@ -36,6 +36,7 @@ if(NOT EXISTS ${INSTALLED_API})
     set(INSTALLED_API "")
 endif()
 add_test(NAME shellapi COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/test_shell_api.py ${CMAKE_SOURCE_DIR} ${INSTALLED_API})
+add_test(NAME screens COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/test_screens.py ${CMAKE_SOURCE_DIR}/data/raye-desktop-screens)
 add_test(NAME translations COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/test_translations.py ${CMAKE_SOURCE_DIR})
 
 add_executable(tst_notifications tst_notifications.cpp ../host/notifications.cpp ../host/notifications.h

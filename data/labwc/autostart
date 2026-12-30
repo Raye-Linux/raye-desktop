@@ -6,6 +6,9 @@ dbus-update-activation-environment --systemd \
     XDG_DATA_DIRS XDG_MENU_PREFIX QT_QPA_PLATFORM QT_QPA_PLATFORMTHEME \
     XCURSOR_THEME XCURSOR_SIZE LABWC_PID RAYE_PROFILE RAYE_DESKTOP >/dev/null 2>&1 || true
 
+# the size, place and rotation of each screen, before anything is drawn
+raye-desktop-screens >/dev/null 2>&1 || true
+
 # The saved passwords: a password sign-in leaves their key with the wallet,
 # which waits for the session. Before the apps, so they find it open.
 if [ -n "${PAM_KWALLET5_LOGIN:-}" ]; then

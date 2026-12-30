@@ -1,0 +1,89 @@
+#!/usr/bin/python3 -I
+"""Gives each screen of the labwc session the size, place, mode and rotation
+picked in Raye Settings (KWin keeps them in kwinoutputconfig.json).
+
+  raye-desktop-screens             at the sign-in, and when a screen is plugged in
+  raye-desktop-screens FILE JSON   only print the call, for the tests
+
+Only what differs is set. A screen the file does not know keeps labwc's choice,
+and a saved set is only used for exactly the screens that are there."""
+import json
+import os
+import subprocess
+import sys
+
+TURNS = {"Normal": "normal", "Rotated90": "90", "Rotated180": "180", "Rotated270": "270", "Flipped": "flipped",
+         "Flipped90": "flipped-90", "Flipped180": "flipped-180", "Flipped270": "flipped-270"}
+
+
+def number(value, low, high):
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and low <= value <= high
+
+
+def saved(text):
+    """The known screens by name, and the sets of them: name -> what it is in the set."""
+    try:
+        parts = {p["name"]: p["data"] for p in json.loads(text)}
+        known = [o if isinstance(o, dict) and isinstance(o.get("connectorName"), str) else {} for o in parts.get("outputs", [])]
+        sets = [{known[o["outputIndex"]].get("connectorName"): o for o in s["outputs"]}
+                for s in parts.get("setups", []) if not s.get("lidClosed")]
+    except (ValueError, KeyError, TypeError, IndexError, AttributeError):
+        return {}, []
+    return {o.get("connectorName"): o for o in known}, sets
+
+
+def call(text, screens):
+    known, sets = saved(text)
+    here = {s["name"]: s for s in screens}
+    chosen = next((s for s in sets if set(s) == set(here)), {})
+    if chosen and not any(o.get("enabled", True) for o in chosen.values()):
+        chosen = {}  # never every screen off
+    out = []
+    for name, now in here.items():
+        want, place, args = known.get(name) or {}, chosen.get(name) or {}, []
+        if place.get("enabled", True) is False:
+            out += ["--output", name, "--off"] if now.get("enabled") else []
+            continue
+        if place and not now.get("enabled"):
+            args += ["--on"]
+        mode = want.get("mode") if isinstance(want.get("mode"), dict) else {}
+        size = (mode.get("width"), mode.get("height"))
+        rate = mode.get("refreshRate")
+        fits = [m for m in now.get("modes", []) if (m["width"], m["height"]) == size]
+        if fits and number(rate, 1, 1e6):
+            best = min(fits, key=lambda m: abs(m["refresh"] - rate / 1000))
+            if not best.get("current"):
+                args += ["--mode", "%dx%d@%.6fHz" % (*size, best["refresh"])]
+        scale = want.get("scale")
+        if number(scale, 0.5, 4) and abs(scale - now.get("scale", 1)) > 0.001:
+            args += ["--scale", "%g" % scale]
+        turn = TURNS.get(want.get("transform")) if isinstance(want.get("transform"), str) else None
+        if turn and turn != now.get("transform", "normal"):
+            args += ["--transform", turn]
+        at = place.get("position") if isinstance(place.get("position"), dict) else {}
+        if len(here) > 1 and all(number(at.get(k), -32768, 32767) for k in "xy"):
+            at = {k: int(at[k]) for k in "xy"}
+            if at != now.get("position"):
+                args += ["--pos", "%d,%d" % (at["x"], at["y"])]
+        if args:
+            out += ["--output", name, *args]
+    return out
+
+
+def main():
+    if len(sys.argv) == 3:
+        texts = [open(name, encoding="utf-8").read() for name in sys.argv[1:]]
+        return print(" ".join(call(texts[0], json.loads(texts[1]))))
+    folder = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    try:
+        with open(os.path.join(folder, "kwinoutputconfig.json"), encoding="utf-8") as file:
+            text = file.read()
+    except (OSError, ValueError):
+        return None  # nothing picked yet
+    screens = json.loads(subprocess.run(["wlr-randr", "--json"], capture_output=True, check=True, timeout=5).stdout)
+    args = call(text, screens)
+    return subprocess.run(["wlr-randr", *args], check=False, timeout=5).returncode if args else None
+
+
+if __name__ == "__main__":
+    sys.exit(main())

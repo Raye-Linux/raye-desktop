@@ -161,6 +161,12 @@ int main(int argc, char **argv)
     QObject::connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, &app, [] {
         QProcess::startDetached(QStringLiteral("raye-desktop-session"), {QStringLiteral("--refresh")});
     });
+    // a screen that is plugged in gets its size and place too, once labwc has it
+    QTimer plugged;
+    plugged.setSingleShot(true);
+    plugged.setInterval(500ms);
+    QObject::connect(&plugged, &QTimer::timeout, [] { QProcess::startDetached(QStringLiteral("raye-desktop-screens"), {}); });
+    QObject::connect(&app, &QGuiApplication::screenAdded, &plugged, qOverload<>(&QTimer::start));
     openClipboard();
     trimHeap(app);
     return app.exec();
