@@ -1,38 +1,120 @@
 #!/bin/sh
-# Raye Desktop session on labwc (wlroots): lightweight, native Wayland,
-# independent of Plasma session services.
+# The Raye Desktop session on labwc, started by the sign-in screen.
+#
+#   raye-desktop-session            run the session
+#   raye-desktop-session --refresh  the day or night look was changed: tell labwc
+#
+# labwc reads a folder made here at each sign-in from Raye's own files, so an
+# update reaches every account. An account with its own
+# ~/.config/raye-labwc/rc.xml uses that folder instead, whole.
 set -u
 
-CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/raye-labwc"
-SYSTEM_CONFIG="/usr/share/raye/desktop/labwc"
-THEMES_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/themes"
+SYSTEM="${RAYE_LABWC_DATA:-/usr/share/raye/desktop/labwc}"
+OWN="${XDG_CONFIG_HOME:-$HOME/.config}/raye-labwc"
+MADE="${XDG_RUNTIME_DIR:-}/raye-desktop/labwc"
 
-# Seed user config directory from system defaults on first launch without clobbering user edits
-if [ ! -d "$CONFIG_DIR" ] && [ -d "$SYSTEM_CONFIG" ]; then
-    mkdir -p "$CONFIG_DIR"
-    cp -n "$SYSTEM_CONFIG/rc.xml" "$SYSTEM_CONFIG/menu.xml" \
-          "$SYSTEM_CONFIG/environment" "$SYSTEM_CONFIG/autostart" "$CONFIG_DIR/" 2>/dev/null || true
-    chmod +x "$CONFIG_DIR/autostart" 2>/dev/null || true
+# setting FILE GROUP KEY: one value of a settings file of the account
+setting() {
+    [ -r "${XDG_CONFIG_HOME:-$HOME/.config}/$1" ] || return 0
+    awk -v group="[$2]" -v key="$3" '
+        /^\[/ { inside = ($0 == group); next }
+        inside && index($0, key "=") == 1 { value = substr($0, length(key) + 2) }
+        END { print value }' "${XDG_CONFIG_HOME:-$HOME/.config}/$1"
+}
+
+# RayeDay or RayeNight, as the apps have it
+look() {
+    case "$(setting kdeglobals General ColorScheme)" in
+        *Day*|*Light*) echo RayeDay ;;
+        *) echo RayeNight ;;
+    esac
+}
+
+make_config() {
+    [ -n "${XDG_RUNTIME_DIR:-}" ] || return 1 # nowhere that is only ours
+    mkdir -p "$MADE" || return 1
+    cp "$SYSTEM/menu.xml" "$SYSTEM/environment" "$SYSTEM/autostart" "$MADE/" || return 1
+    sed "s|<name>RayeNight</name>|<name>$(look)</name>|" "$SYSTEM/rc.xml" > "$MADE/rc.xml.new" && mv "$MADE/rc.xml.new" "$MADE/rc.xml"
+}
+
+if [ "${1:-}" = --refresh ]; then
+    [ -f "$OWN/rc.xml" ] || make_config || exit 1
+    [ -z "${LABWC_PID:-}" ] || kill -HUP "$LABWC_PID"
+    exit
 fi
 
-# Make Raye labwc themes visible to labwc via XDG_DATA_DIRS
-export XDG_DATA_DIRS="/usr/share/raye/desktop/labwc:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
-export XDG_CURRENT_DESKTOP="Raye:wlroots"
-export XDG_SESSION_TYPE="wayland"
-export XDG_SESSION_DESKTOP="raye"
+# The keyboard: Raye Settings' choice, else the one the PC was set up with.
+# Only what a layout list can hold.
+clean() { printf '%s' "$1" | tr -cd 'A-Za-z0-9,:_()-'; }
+machine() { sed -n "s/^$1=\"\{0,1\}\([^\"]*\)\"\{0,1\}\$/\1/p" "${RAYE_KEYBOARD_FILE:-/etc/default/keyboard}" 2>/dev/null | tail -n 1; }
+if [ "$(setting kxkbrc Layout Use)" = true ] && [ -n "$(setting kxkbrc Layout LayoutList)" ]; then
+    XKB_DEFAULT_LAYOUT=$(clean "$(setting kxkbrc Layout LayoutList)")
+    XKB_DEFAULT_VARIANT=$(clean "$(setting kxkbrc Layout VariantList)")
+else
+    XKB_DEFAULT_LAYOUT=$(clean "$(machine XKBLAYOUT)")
+    XKB_DEFAULT_VARIANT=$(clean "$(machine XKBVARIANT)")
+fi
+XKB_DEFAULT_MODEL=$(clean "$(machine XKBMODEL)")
+XKB_DEFAULT_OPTIONS=$(clean "$(machine XKBOPTIONS)")
+export XKB_DEFAULT_LAYOUT="${XKB_DEFAULT_LAYOUT:-us}" XKB_DEFAULT_VARIANT XKB_DEFAULT_MODEL XKB_DEFAULT_OPTIONS
+
+# The region and language picked in Raye Settings: known names and plain
+# locales only, the file is the account's and not a script.
+for pair in $(awk '
+    /^\[/ { group = $0; next }
+    group == "[Formats]" && /^(LANG|LC_[A-Z]+)=[A-Za-z0-9_.@-]+$/ { print }
+    group == "[Translations]" && /^LANGUAGE=[A-Za-z0-9_.@:-]+$/ { print }
+' "${XDG_CONFIG_HOME:-$HOME/.config}/plasma-localerc" 2>/dev/null); do
+    export "${pair?}"
+done
+
+theme=$(clean "$(setting kcminputrc Mouse cursorTheme)")
+size=$(setting kcminputrc Mouse cursorSize | tr -cd 0-9)
+export XCURSOR_THEME="${theme:-Raye}" XCURSOR_SIZE="${size:-24}"
+
+# labwc finds the window themes here
+export XDG_DATA_DIRS="$SYSTEM:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+export XDG_CURRENT_DESKTOP=Raye:wlroots XDG_SESSION_TYPE=wayland XDG_SESSION_DESKTOP=raye
+# the Raye categories: without a menu Start and "Open with" are empty
+export XDG_MENU_PREFIX=raye-
+# Raye's services start here, whatever another session left behind
+export RAYE_PROFILE=raye
 export RAYE_DESKTOP=1
 
+# Straight from another desktop the account's service manager is the same, and
+# its shell would start again on our screen. Unless it is really open elsewhere.
+open_elsewhere() {
+    for s in $(loginctl show-user "$(id -u)" -p Sessions --value 2>/dev/null); do
+        [ "$s" = "${XDG_SESSION_ID:-}" ] && continue
+        info=$(loginctl show-session "$s" -p State -p Desktop 2>/dev/null) || continue
+        case $info in *State=closing*) continue ;; esac
+        case $info in *Desktop=KDE*|*Desktop=plasma*) return 0 ;; esac
+    done
+    return 1
+}
+if ! open_elsewhere; then
+    systemctl --user stop plasma-workspace.target plasma-core.target 'plasma-*.service' 2>/dev/null || true
+fi
+
+if [ -f "$OWN/rc.xml" ]; then
+    use=$OWN
+elif make_config; then
+    use=$MADE
+else
+    use=$SYSTEM
+fi
+
 cleanup() {
-    systemctl --user stop raye-desktop-shell.service 2>/dev/null || true
-    systemctl --user unset-environment RAYE_DESKTOP WAYLAND_DISPLAY 2>/dev/null || true
+    # the apps started from the shell outlive its crash, not the session
+    systemctl --user kill --kill-whom=all raye-desktop-shell.service 2>/dev/null || true
+    systemctl --user stop raye-desktop-session.target raye-desktop-shell.service 2>/dev/null || true
+    systemctl --user unset-environment RAYE_DESKTOP WAYLAND_DISPLAY DISPLAY LABWC_PID XDG_MENU_PREFIX QT_QPA_PLATFORMTHEME 2>/dev/null || true
 }
 trap cleanup EXIT
 
-USE_DIR="$CONFIG_DIR"
-[ -f "$USE_DIR/rc.xml" ] || USE_DIR="$SYSTEM_CONFIG"
-
-labwc -C "$USE_DIR" &
+labwc -C "$use" &
 compositor=$!
+# sh runs a trap only once the program in front is done: labwc is in the back
 trap 'kill -TERM "$compositor" 2>/dev/null' HUP INT TERM
 wait "$compositor"
 status=$?

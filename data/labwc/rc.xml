@@ -1,5 +1,5 @@
 <?xml version="1.0"?>
-<openbox_config xmlns="http://openbox.org/3.4/rc">
+<labwc_config>
   <core>
     <decoration>server</decoration>
     <gap>0</gap>
@@ -7,7 +7,7 @@
     <allowTearing>no</allowTearing>
     <autoEnableOutputs>yes</autoEnableOutputs>
     <reuseOutputMode>yes</reuseOutputMode>
-    <xwaylandPersistence>yes</xwaylandPersistence>
+    <xwaylandPersistence>no</xwaylandPersistence>
   </core>
 
   <theme>
@@ -17,7 +17,7 @@
     <keepBorder>yes</keepBorder>
     <dropShadows>yes</dropShadows>
     <titlebar>
-      <layout>:iconify,maximize,close</layout>
+      <layout>:iconify,max,close</layout>
       <showTitle>yes</showTitle>
     </titlebar>
     <font place="ActiveWindow">
@@ -37,7 +37,7 @@
   </placement>
 
   <snapping>
-    <range>8</range>
+    <range inner="8" outer="8" />
     <topMaximize>yes</topMaximize>
     <notifyClient>always</notifyClient>
     <overlay>
@@ -49,10 +49,12 @@
     </overlay>
   </snapping>
 
-  <windowSwitcher show="yes" preview="yes" outlines="yes" allWorkspaces="no">
+  <windowSwitcher preview="yes" outlines="yes" allWorkspaces="no">
+    <osd show="yes" style="thumbnail" output="focused" />
     <fields>
-      <field content="trimmed_identifier" width="25%" />
-      <field content="title" width="75%" />
+      <field content="icon" width="5%" />
+      <field content="desktop_entry_name" width="30%" />
+      <field content="title" width="65%" />
     </fields>
   </windowSwitcher>
 
@@ -87,6 +89,9 @@
     </keybind>
     <keybind key="W-v">
       <action name="Execute" command="raye-desktop-shell --toggle clipboard" />
+    </keybind>
+    <keybind key="W-m">
+      <action name="Execute" command="raye-desktop-shell --toggle desktop" />
     </keybind>
     <keybind key="W-d">
       <action name="Execute" command="raye-desktop-shell --toggle desktop" />
@@ -139,6 +144,13 @@
     <keybind key="XF86AudioMute">
       <action name="Execute" command="sh -c 'wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle &amp;&amp; raye-desktop-shell --osd volume'" />
     </keybind>
+    <keybind key="XF86AudioMicMute">
+      <action name="Execute" command="sh -c 'wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle &amp;&amp; raye-desktop-shell --osd microphone'" />
+    </keybind>
+    <keybind key="XF86AudioPlay"><action name="Execute" command="playerctl play-pause" /></keybind>
+    <keybind key="XF86AudioPause"><action name="Execute" command="playerctl play-pause" /></keybind>
+    <keybind key="XF86AudioNext"><action name="Execute" command="playerctl next" /></keybind>
+    <keybind key="XF86AudioPrev"><action name="Execute" command="playerctl previous" /></keybind>
     <keybind key="XF86MonBrightnessUp">
       <action name="Execute" command="sh -c 'brightnessctl set +5% &amp;&amp; raye-desktop-shell --osd brightness'" />
     </keybind>
@@ -155,4 +167,4 @@
       </mousebind>
     </context>
   </mouse>
-</openbox_config>
+</labwc_config>

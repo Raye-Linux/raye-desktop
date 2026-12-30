@@ -25,9 +25,11 @@
 #include <QDBusReply>
 #include <QFile>
 #include <QApplication>
+#include <QProcess>
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
 #include <QStandardPaths>
+#include <QStyleHints>
 #include <QTimer>
 
 #include <chrono>
@@ -154,6 +156,10 @@ int main(int argc, char **argv)
     engine.loadFromModule("org.raye.desktop", "Shell");
     // read by now; the apps started from here must not get it
     qunsetenv("QT_WAYLAND_DISABLE_FIXED_POSITIONS");
+    // the window frames follow the day and night look of the apps
+    QObject::connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, &app, [] {
+        QProcess::startDetached(QStringLiteral("raye-desktop-session"), {QStringLiteral("--refresh")});
+    });
     openClipboard();
     trimHeap(app);
     return app.exec();

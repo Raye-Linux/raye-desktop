@@ -1,19 +1,29 @@
 #!/bin/sh
-# Export Wayland environment to D-Bus and systemd user services
+# What starts once labwc is up. The services D-Bus and systemd start get the
+# session's surroundings first.
 dbus-update-activation-environment --systemd \
-    WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE \
-    XDG_SESSION_DESKTOP QT_QPA_PLATFORM RAYE_DESKTOP >/dev/null 2>&1 || true
+    WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP \
+    XDG_DATA_DIRS XDG_MENU_PREFIX QT_QPA_PLATFORM QT_QPA_PLATFORMTHEME \
+    XCURSOR_THEME XCURSOR_SIZE LABWC_PID RAYE_PROFILE RAYE_DESKTOP >/dev/null 2>&1 || true
 
-# Start Polkit authentication agent if installed
-if [ -x /usr/libexec/raye-polkit-agent ]; then
-    /usr/libexec/raye-polkit-agent >/dev/null 2>&1 &
-elif [ -x /usr/lib/x86_64-linux-gnu/libexec/polkit-kde-authentication-agent-1 ]; then
-    /usr/lib/x86_64-linux-gnu/libexec/polkit-kde-authentication-agent-1 >/dev/null 2>&1 &
+# The saved passwords: a password sign-in leaves their key with the wallet,
+# which waits for the session. Before the apps, so they find it open.
+if [ -n "${PAM_KWALLET5_LOGIN:-}" ]; then
+    for init in /usr/share/libpam-kwallet-common/pam_kwallet_init /usr/lib/*/libexec/pam_kwallet_init; do
+        if [ -x "$init" ]; then
+            "$init" >/dev/null 2>&1 || true
+            break
+        fi
+    done
 fi
 
-# Start the Raye Desktop shell via systemd user service when available, else directly
-if systemctl --user is-active graphical-session.target >/dev/null 2>&1 || command -v systemctl >/dev/null 2>&1; then
-    systemctl --user start raye-desktop-shell.service >/dev/null 2>&1 || raye-desktop-shell >/dev/null 2>&1 &
-else
-    raye-desktop-shell >/dev/null 2>&1 &
-fi
+# the prompt that asks for the password when an app needs root
+for agent in /usr/lib/*/libexec/raye-polkit-agent /usr/libexec/raye-polkit-agent; do
+    if [ -x "$agent" ]; then
+        "$agent" >/dev/null 2>&1 &
+        break
+    fi
+done
+
+# the shell, Raye's services and the apps that start with the session
+systemctl --user start raye-desktop-session.target >/dev/null 2>&1 || raye-desktop-shell >/dev/null 2>&1 &

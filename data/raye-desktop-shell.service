@@ -1,6 +1,9 @@
 [Unit]
 Description=Raye Desktop shell
 PartOf=graphical-session.target
+# before the apps that start with the session: they look for the tray once
+After=graphical-session-pre.target
+Before=graphical-session.target
 ConditionEnvironment=RAYE_DESKTOP=1
 StartLimitIntervalSec=60s
 StartLimitBurst=5
@@ -10,6 +13,9 @@ Type=dbus
 BusName=org.raye.Desktop
 ExecStart=/usr/bin/raye-desktop-shell
 Restart=always
+# the apps started from the taskbar, the crash file and the last picture
+# outlive a crashed shell (lastpicture.h)
+KillMode=process
 RestartMode=direct
 RestartSec=200ms
 Slice=session.slice

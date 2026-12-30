@@ -34,10 +34,13 @@ Depends: raye-shell (>= 1.1.0~),
          qt6-wayland,
          x-terminal-emulator,
          udisks2,
+         raye-polkit-agent,
+         xdg-desktop-portal-wlr,
          qml6-module-org-kde-draganddrop,
          qml6-module-org-kde-layershell,
          ${misc:Depends},
          ${shlibs:Depends}
+Recommends: brightnessctl, playerctl, wireplumber, xwayland
 Description: Raye's own lightweight Wayland desktop (labwc)
  The standalone Raye Linux Wayland session built on the labwc stacking
  compositor, a Rust core, and a lightweight Qt Quick shell host using
