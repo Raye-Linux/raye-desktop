@@ -127,7 +127,7 @@ impl Desk {
 
     /// The main window a dialog belongs to; itself when it has none, or none
     /// with a button (a tray app's hidden window, one on another desktop).
-    fn main_of<'a>(&'a self, window: &'a Window) -> &'a Window {
+    pub(crate) fn main_of<'a>(&'a self, window: &'a Window) -> &'a Window {
         let mut seen = HashSet::from([window.id.as_str()]);
         let mut at = window;
         while let Some(parent) = at.parent.as_ref().and_then(|p| self.windows.get(p)) {

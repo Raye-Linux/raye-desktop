@@ -13,7 +13,11 @@ use wayland_client::protocol::{
     wl_registry,
     wl_seat::{self, WlSeat},
 };
-use wayland_client::{event_created_child, Connection, Dispatch, Proxy, QueueHandle, WEnum};
+use wayland_client::{event_created_child, Connection, Dispatch, Proxy, QueueHandle};
+use wayland_protocols::xdg::xdg_output::zv1::client::{
+    zxdg_output_manager_v1::ZxdgOutputManagerV1,
+    zxdg_output_v1::{self as xdg_output, ZxdgOutputV1},
+};
 use wayland_protocols_wlr::foreign_toplevel::v1::client::{
     zwlr_foreign_toplevel_handle_v1::{self as toplevel, State as WlrState, ZwlrForeignToplevelHandleV1},
     zwlr_foreign_toplevel_manager_v1::{self as manager, ZwlrForeignToplevelManagerV1},
@@ -27,24 +31,6 @@ pub enum Action {
     Activate,
     Minimize,
     Close,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-struct OutputGeom {
-    x: i32,
-    y: i32,
-    width: i32,
-    height: i32,
-}
-
-impl OutputGeom {
-    fn centre(self) -> Option<(i32, i32)> {
-        if self.width > 0 && self.height > 0 {
-            Some((self.x + self.width / 2, self.y + self.height / 2))
-        } else {
-            None
-        }
-    }
 }
 
 /// Decoded flags from zwlr_foreign_toplevel_handle_v1::Event::State.
@@ -73,36 +59,55 @@ fn decode_wlr_states(bytes: &[u8]) -> DecodedState {
     out
 }
 
-/// Tracks which windows were minimized by `show_desktop(true)` so they can be
-/// restored cleanly on `show_desktop(false)`.
+/// The windows Show desktop minimized, to bring the same ones back.
 #[derive(Default)]
 struct ShowDesktopTracker {
-    saved: Vec<String>,
+    /// The last one is the one that was in use. True: it is minimized by now.
+    saved: Vec<(String, bool)>,
 }
 
 impl ShowDesktopTracker {
-    /// Returns window IDs to minimize now when entering show-desktop mode.
+    /// The windows to minimize.
     fn enter(&mut self, desk: &mut Desk) -> Vec<String> {
-        let to_minimize: Vec<String> = desk
-            .shown()
-            .into_iter()
-            .filter(|w| !w.minimized)
-            .map(|w| w.id)
-            .collect();
-        self.saved = to_minimize.clone();
+        let mut open: Vec<_> = desk.shown().into_iter().filter(|w| !w.minimized).collect();
+        open.sort_by_key(|w| w.active);
+        self.saved = open.iter().map(|w| (w.id.clone(), false)).collect();
         desk.showing_desktop = !self.saved.is_empty();
-        to_minimize
+        open.into_iter().map(|w| w.id).collect()
     }
 
-    /// Returns window IDs to restore when leaving show-desktop mode.
+    /// The windows to bring back, the one that was in use last.
     fn leave(&mut self, desk: &mut Desk) -> Vec<String> {
         desk.showing_desktop = false;
         let ids = std::mem::take(&mut self.saved);
-        ids.into_iter().filter(|id| desk.window(id).is_some()).collect()
+        ids.into_iter().map(|(id, _)| id).filter(|id| desk.window(id).is_some()).collect()
+    }
+
+    /// labwc said how a window is. True when that ends Show desktop.
+    fn saw(&mut self, id: &str, state: DecodedState, desk: &mut Desk) -> bool {
+        if !desk.showing_desktop {
+            return false;
+        }
+        if state.minimized {
+            if let Some((_, gone)) = self.saved.iter_mut().find(|(saved, _)| saved == id) {
+                *gone = true;
+            }
+            return false;
+        }
+        // the keys may go to a dialog of the next one
+        let main = desk.window(id).map_or(id, |w| &desk.main_of(w).id);
+        let known = self.saved.iter().find(|(saved, _)| saved == main);
+        // While they go one by one, labwc gives the keys to the next of them:
+        // that one is about to go too, and nobody has opened anything.
+        if !state.active || known.is_some_and(|(_, gone)| !gone) {
+            return false;
+        }
+        self.clear(desk);
+        true
     }
 
     fn remove(&mut self, id: &str, desk: &mut Desk) {
-        self.saved.retain(|s| s != id);
+        self.saved.retain(|(saved, _)| saved != id);
         if self.saved.is_empty() {
             desk.showing_desktop = false;
         }
@@ -118,8 +123,8 @@ impl ShowDesktopTracker {
 struct Shared {
     desk: Desk,
     handles: HashMap<String, ZwlrForeignToplevelHandleV1>,
-    /// Output ObjectId -> latest known logical geometry.
-    outputs: HashMap<ObjectId, OutputGeom>,
+    /// Output ObjectId -> where its corner is, in the coordinates of Qt's screens.
+    outputs: HashMap<ObjectId, (i32, i32)>,
     /// Window ID -> ordered outputs the window currently occupies.
     window_outputs: HashMap<String, Vec<ObjectId>>,
     seat: Option<WlSeat>,
@@ -127,18 +132,30 @@ struct Shared {
 }
 
 impl Shared {
+    /// Puts the window on its output. True when that is another screen.
     fn update_window_output(&mut self, id: &str) -> bool {
-        let centre = self
-            .window_outputs
-            .get(id)
-            .and_then(|list| list.first())
-            .and_then(|oid| self.outputs.get(oid))
-            .and_then(|g| g.centre());
-        if let Some(c) = centre {
-            self.desk.place(id, c)
-        } else {
-            false
+        let corner = self.window_outputs.get(id).and_then(|list| list.first()).and_then(|oid| self.outputs.get(oid));
+        // a point just inside says which screen, whatever its size and scale
+        corner.copied().is_some_and(|(x, y)| self.desk.place(id, (x + 1, y + 1)))
+    }
+
+    fn update_windows_on(&mut self, output: &ObjectId) -> bool {
+        let on: Vec<String> =
+            self.window_outputs.iter().filter(|(_, list)| list.contains(output)).map(|(id, _)| id.clone()).collect();
+        on.iter().fold(false, |moved, id| self.update_window_output(id) | moved)
+    }
+
+    fn forget_output(&mut self, output: &ObjectId) -> bool {
+        self.outputs.remove(output);
+        let mut on = Vec::new();
+        for (id, list) in &mut self.window_outputs {
+            let before = list.len();
+            list.retain(|o| o != output);
+            if list.len() != before {
+                on.push(id.clone());
+            }
         }
+        on.iter().fold(false, |moved, id| self.update_window_output(id) | moved)
     }
 }
 
@@ -153,8 +170,30 @@ struct State {
     changed: bool,
     /// Keeps the manager proxy alive for the lifetime of the thread.
     _manager: Option<ZwlrForeignToplevelManagerV1>,
-    /// Keeps bound wl_output proxies alive.
-    _outputs: Vec<WlOutput>,
+    output_manager: Option<ZxdgOutputManagerV1>,
+    /// The outputs there are, by their number in the registry.
+    outputs: Vec<(u32, WlOutput, Option<ZxdgOutputV1>)>,
+}
+
+impl State {
+    fn add_output(&mut self, registry: &wl_registry::WlRegistry, name: u32, version: u32, handle: &QueueHandle<Self>) {
+        let output: WlOutput = registry.bind(name, version.min(4), handle, ());
+        // wl_output itself does not tell its place under wlroots: always 0,0
+        let place = self.output_manager.as_ref().map(|m| m.get_xdg_output(&output, handle, output.id()));
+        self.outputs.push((name, output, place));
+    }
+
+    fn remove_output(&mut self, name: u32) {
+        let Some(at) = self.outputs.iter().position(|(n, ..)| *n == name) else { return };
+        let (_, output, place) = self.outputs.swap_remove(at);
+        self.changed |= lock(&self.shared).forget_output(&output.id());
+        if let Some(place) = place {
+            place.destroy();
+        }
+        if output.version() >= 3 {
+            output.release();
+        }
+    }
 }
 
 // A panic elsewhere must not take the taskbar with it: the data is plain.
@@ -184,13 +223,9 @@ impl Link {
             eprintln!("raye-desktop: no wl_seat from compositor; window activation will be unavailable");
         }
 
-        let mut bound_outputs = Vec::new();
-        for global in globals.contents().clone_list() {
-            if global.interface == WlOutput::interface().name {
-                let version = global.version.min(4);
-                let output: WlOutput = globals.registry().bind(global.name, version, &handle, ());
-                bound_outputs.push(output);
-            }
+        let output_manager: Option<ZxdgOutputManagerV1> = globals.bind(&handle, 1..=3, ()).ok();
+        if output_manager.is_none() {
+            eprintln!("raye-desktop: the compositor does not tell where its screens are; every window counts as on the first");
         }
 
         let shared = Arc::new(Mutex::new(Shared {
@@ -201,8 +236,14 @@ impl Link {
             shared: shared.clone(),
             changed: false,
             _manager: Some(manager),
-            _outputs: bound_outputs,
+            output_manager,
+            outputs: Vec::new(),
         };
+        for global in globals.contents().clone_list() {
+            if global.interface == WlOutput::interface().name {
+                state.add_output(globals.registry(), global.name, global.version, &handle);
+            }
+        }
         let ended = Arc::new(AtomicBool::new(false));
         let over = ended.clone();
 
@@ -274,10 +315,13 @@ impl Link {
                 let Shared { desk, show_desktop, .. } = &mut *shared;
                 show_desktop.leave(desk)
             };
-            for id in ids {
-                if let Some(h) = shared.handles.get(&id) {
+            for id in &ids {
+                if let Some(h) = shared.handles.get(id) {
                     h.unset_minimized();
                 }
+            }
+            if let (Some(h), Some(seat)) = (ids.last().and_then(|id| shared.handles.get(id)), &shared.seat) {
+                h.activate(seat);
             }
         }
         drop(shared);
@@ -300,11 +344,12 @@ impl Dispatch<wl_registry::WlRegistry, GlobalListContents> for State {
         _: &Connection,
         handle: &QueueHandle<Self>,
     ) {
-        if let wl_registry::Event::Global { name, interface, version } = event {
-            if interface == WlOutput::interface().name {
-                let output: WlOutput = registry.bind(name, version.min(4), handle, ());
-                state._outputs.push(output);
+        match event {
+            wl_registry::Event::Global { name, interface, version } if interface == WlOutput::interface().name => {
+                state.add_output(registry, name, version, handle);
             }
+            wl_registry::Event::GlobalRemove { name } => state.remove_output(name),
+            _ => {}
         }
     }
 }
@@ -314,41 +359,34 @@ impl Dispatch<WlSeat, ()> for State {
 }
 
 impl Dispatch<WlOutput, ()> for State {
+    fn event(_: &mut Self, _: &WlOutput, _: wl_output::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {}
+}
+
+impl Dispatch<ZxdgOutputManagerV1, ()> for State {
     fn event(
-        state: &mut Self,
-        proxy: &WlOutput,
-        event: wl_output::Event,
+        _: &mut Self,
+        _: &ZxdgOutputManagerV1,
+        _: <ZxdgOutputManagerV1 as Proxy>::Event,
         _: &(),
         _: &Connection,
         _: &QueueHandle<Self>,
     ) {
-        let mut shared = lock(&state.shared);
-        let oid = proxy.id();
-        match event {
-            wl_output::Event::Geometry { x, y, .. } => {
-                let g = shared.outputs.entry(oid).or_default();
-                g.x = x;
-                g.y = y;
-            }
-            wl_output::Event::Mode { flags: WEnum::Value(mode_flags), width, height, .. }
-                if mode_flags.contains(wl_output::Mode::Current) =>
-            {
-                let g = shared.outputs.entry(oid).or_default();
-                g.width = width;
-                g.height = height;
-            }
-            wl_output::Event::Done => {
-                let affected: Vec<String> = shared
-                    .window_outputs
-                    .iter()
-                    .filter(|(_, oids)| oids.contains(&oid))
-                    .map(|(wid, _)| wid.clone())
-                    .collect();
-                for wid in affected {
-                    state.changed |= shared.update_window_output(&wid);
-                }
-            }
-            _ => {}
+    }
+}
+
+impl Dispatch<ZxdgOutputV1, ObjectId> for State {
+    fn event(
+        state: &mut Self,
+        _: &ZxdgOutputV1,
+        event: xdg_output::Event,
+        output: &ObjectId,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        if let xdg_output::Event::LogicalPosition { x, y } = event {
+            let mut shared = lock(&state.shared);
+            shared.outputs.insert(output.clone(), (x, y));
+            state.changed |= shared.update_windows_on(output);
         }
     }
 }
@@ -438,11 +476,8 @@ impl Dispatch<ZwlrForeignToplevelHandleV1, String> for State {
                 w.active = decoded.active;
                 w.minimized = decoded.minimized;
                 let ready = w.ready;
-                if decoded.active && !decoded.minimized && shared.desk.showing_desktop {
-                    let Shared { desk, show_desktop, .. } = &mut *shared;
-                    show_desktop.clear(desk);
-                    state.changed = true;
-                }
+                let Shared { desk, show_desktop, .. } = &mut *shared;
+                state.changed |= show_desktop.saw(id, decoded, desk);
                 state.changed |= ready && changed;
             }
             toplevel::Event::Parent { parent } => {
@@ -499,9 +534,30 @@ mod tests {
     }
 
     #[test]
-    fn output_geom_computes_centre_only_when_sized() {
-        assert_eq!(OutputGeom { x: 0, y: 0, width: 0, height: 0 }.centre(), None);
-        assert_eq!(OutputGeom { x: 1920, y: 0, width: 1920, height: 1080 }.centre(), Some((2880, 540)));
+    fn show_desktop_is_not_over_because_the_keys_pass_from_window_to_window() {
+        let mut desk = Desk::default();
+        for id in ["a", "b"] {
+            let w = desk.window_mut(id);
+            w.active = id == "a";
+            w.ready = true;
+        }
+        let mut tracker = ShowDesktopTracker::default();
+        assert_eq!(tracker.enter(&mut desk), ["b", "a"]);
+        let active = DecodedState { active: true, ..DecodedState::default() };
+        let gone = DecodedState { minimized: true, ..DecodedState::default() };
+        // a goes, b has the keys for a moment, b goes
+        for (id, state) in [("a", gone), ("b", active), ("b", gone)] {
+            assert!(!tracker.saw(id, state, &mut desk) && desk.showing_desktop);
+        }
+        // nor when they pass to a dialog of the one that goes next
+        let mut other = ShowDesktopTracker::default();
+        desk.window_mut("dialog").parent = Some("b".into());
+        desk.window_mut("dialog").ready = true;
+        assert_eq!(other.enter(&mut desk), ["b", "a"]);
+        assert!(!other.saw("dialog", active, &mut desk) && desk.showing_desktop);
+        // somebody brings one of them back: the others stay where they are
+        assert!(tracker.saw("a", active, &mut desk) && !desk.showing_desktop);
+        assert!(tracker.leave(&mut desk).is_empty());
     }
 
     #[test]
