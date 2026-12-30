@@ -3,6 +3,7 @@
 #include "core.h"
 
 #include <QGuiApplication>
+#include <QJSEngine>
 #include <QScreen>
 
 Core *Core::self()
@@ -10,6 +11,12 @@ Core *Core::self()
     // lives as long as the program: the core's thread calls back into it
     static Core *core = new Core;
     return core;
+}
+
+Core *Core::create(QQmlEngine *, QJSEngine *)
+{
+    QJSEngine::setObjectOwnership(self(), QJSEngine::CppOwnership);
+    return self();
 }
 
 Core::Core()

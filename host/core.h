@@ -11,17 +11,24 @@
 #include <QJsonDocument>
 #include <QObject>
 #include <QRect>
+#include <qqmlintegration.h>
 
 #include <atomic>
+
+class QQmlEngine;
+class QJSEngine;
 
 class Core : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
 
 public:
     enum Action : uint32_t { Activate = 0, Minimize = 1, Close = 2 };
 
     static Core *self();
+    static Core *create(QQmlEngine *, QJSEngine *);
 
     bool isOpen() const { return m_core != nullptr; }
     QJsonDocument windows() const { return take(raye_core_windows(m_core)); }
@@ -33,7 +40,7 @@ public:
     void act(const QString &window, Action action) const { raye_core_act(m_core, window.toUtf8().constData(), action); }
     // a screen as the core has it
     static QJsonArray rect(const QRect &r) { return {r.x(), r.y(), r.width(), r.height()}; }
-    void toggleDesktop() const { raye_core_toggle_desktop(m_core); }
+    Q_INVOKABLE void toggleDesktop() const { raye_core_toggle_desktop(m_core); }
 
 Q_SIGNALS:
     void changed();
