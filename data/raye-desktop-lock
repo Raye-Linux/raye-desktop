@@ -67,7 +67,7 @@ locker() {
 
 # without 3D (most virtual machines) hyprlock locks but its picture stays black
 software() {
-    eglinfo -B -p wayland 2>/dev/null | grep -qiE 'llvmpipe|softpipe|swrast'
+    timeout 1 eglinfo -B -p wayland 2>/dev/null | grep -qiE 'llvmpipe|softpipe|swrast'
 }
 
 plain() {
