@@ -40,6 +40,7 @@ assert "--pos" not in call(both, [screen("DP-1")])
 # one that was switched off, but never all of them
 assert "--output HDMI-A-1 --off" in call(config(A, B, places=[(0, True, 0), (1, False, 0)]), [screen("DP-1"), screen("HDMI-A-1")])
 assert "--off" not in call(config(A, places=[(0, False, 0)]), [screen("DP-1")])
+assert call(config(A), [screen("DP-9", enabled=False)]) == "--output DP-9 --on"
 for strange in ("", "{", "[]", "7", '[{"name":"outputs","data":7}]', '[{"name":"outputs","data":[7,{"connectorName":["x"]}]}]',
                 [{"name": "outputs", "data": [{"connectorName": "DP-1", "scale": 90, "transform": ["x"], "mode": {"width": "x"}}]}]):
     assert call(strange, [screen("DP-1")]) == "", strange

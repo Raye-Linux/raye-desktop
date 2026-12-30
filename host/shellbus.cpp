@@ -27,7 +27,7 @@ ShellBus::ShellBus(QObject *parent)
 
     auto *saver = new ScreenSaverBus(QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation) + u"/raye-desktop"_s, this);
     connect(saver, &ScreenSaverBus::lock, this, [] { QProcess::startDetached(u"raye-desktop-lock"_s, {}); });
-    connect(saver, &ScreenSaverBus::awakeChanged, this, [] {
+    connect(saver, &ScreenSaverBus::rested, this, [] {
         QProcess::startDetached(u"systemctl"_s, {u"--user"_s, u"--no-block"_s, u"try-restart"_s, u"raye-desktop-idle.service"_s});
     });
 
@@ -83,13 +83,13 @@ void ScreenSaverBus::update()
         return;
     if (m_awake.isEmpty()) {
         QFile::remove(file);
+        Q_EMIT rested();
     } else {
         QDir().mkpath(m_folder);
         QFile mark(file);
         if (!mark.open(QIODevice::WriteOnly))
             qWarning("raye-desktop-shell: the screen cannot be kept on: %s", qPrintable(mark.errorString()));
     }
-    Q_EMIT awakeChanged();
 }
 
 QString PlasmaShellBus::evaluateScript(const QString &script)

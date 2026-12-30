@@ -38,13 +38,15 @@ def call(text, screens):
     chosen = next((s for s in sets if set(s) == set(here)), {})
     if chosen and not any(o.get("enabled", True) for o in chosen.values()):
         chosen = {}  # never every screen off
+    # the last one that is on was unplugged: what is left must not stay dark
+    dark = not chosen and not any(s.get("enabled") for s in screens)
     out = []
     for name, now in here.items():
         want, place, args = known.get(name) or {}, chosen.get(name) or {}, []
         if place.get("enabled", True) is False:
             out += ["--output", name, "--off"] if now.get("enabled") else []
             continue
-        if place and not now.get("enabled"):
+        if (place or dark) and not now.get("enabled"):
             args += ["--on"]
         mode = want.get("mode") if isinstance(want.get("mode"), dict) else {}
         size = (mode.get("width"), mode.get("height"))

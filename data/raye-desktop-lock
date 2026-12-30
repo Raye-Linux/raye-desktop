@@ -14,13 +14,13 @@ set -u
 SYSTEM="${RAYE_LOCK_DATA:-/usr/share/raye/desktop/lock}"
 MADE="${XDG_RUNTIME_DIR:?}/raye-desktop"
 
-# power GROUP KEY DEFAULT: one of Raye Settings' choices for the screen
-power() {
-    value=$(awk -v group="$1" -v key="$2" '
+# choice FILE GROUP KEY DEFAULT: one of Raye Settings' choices for the screen
+choice() {
+    value=$(awk -v group="$2" -v key="$3" '
         /^\[/ { inside = ($0 == group); next }
         inside && index($0, key "=") == 1 { value = substr($0, length(key) + 2) }
-        END { print value }' "${XDG_CONFIG_HOME:-$HOME/.config}/powerdevilrc" 2>/dev/null)
-    printf '%s' "${value:-$3}"
+        END { print value }' "${XDG_CONFIG_HOME:-$HOME/.config}/$1" 2>/dev/null)
+    printf '%s' "${value:-$4}"
 }
 
 words() {
@@ -41,13 +41,24 @@ words() {
 }
 
 # locker WORD COMMAND...: runs it, says "ready" at the line with WORD (swaylock
-# only writes an empty one, once it has locked), and prints how it ended
+# only writes an empty one, once it has locked), and prints how it ended. One
+# that has not locked after 4 s is stopped: sleep only waits for 5.
 locker() {
     word=$1
     shift
     {
-        { "$@" 2>&1 3>&-; echo $? >&3; } | while IFS= read -r line; do
-            case $line in *"$word"*) systemd-notify --ready ;; esac
+        {
+            "$@" 2>&1 3>&- &
+            one=$!
+            (
+                i=0
+                while [ "$i" -lt 40 ] && [ ! -e "$MADE/ready" ]; do sleep 0.1; i=$((i + 1)); done
+                [ -e "$MADE/ready" ] || kill -KILL "$one"
+            ) >/dev/null 2>&1 3>&- &
+            wait "$one"
+            echo $? >&3
+        } | while IFS= read -r line; do
+            case $line in *"$word"*) : > "$MADE/ready"; systemd-notify --ready ;; esac
             printf '%s\n' "$line" >&2
         done
     } 3>&1
@@ -57,9 +68,10 @@ case "${1:-}" in
 --run)
     mkdir -p "$MADE" && words > "$MADE/hyprlock.conf"
     : > "$MADE/locked"
+    rm -f "$MADE/ready"
     status=$(locker onLockLocked stdbuf -oL hyprlock -c "$MADE/hyprlock.conf")
     # without it, or when it breaks: the plain one, never an open screen
-    [ "$status" = 0 ] || status=$(locker '' sh -c 'exec swaylock -c 0e0a17 -R 1 2>/dev/null')
+    [ "$status" = 0 ] || { rm -f "$MADE/ready"; status=$(locker '' sh -c 'exec swaylock -c 0e0a17 -R 1 2>/dev/null'); }
     [ "$status" = 0 ] || exit 1
     rm -f "$MADE/locked"
     ;;
@@ -68,20 +80,28 @@ case "${1:-}" in
     light='wlopm --on "*"'
     lock=raye-desktop-lock
     set -- before-sleep "$lock" after-resume "$light" lock "$lock"
-    # a film or a call asked to keep the screen on (shellbus.cpp)
-    if [ ! -e "$MADE/awake" ]; then
-        if [ "$(power '[AC][Display]' TurnOffDisplayWhenIdle true)" != false ]; then
-            after=$(power '[AC][Display]' TurnOffDisplayIdleTimeoutSec 600 | tr -cd 0-9)
-            [ "${after:-0}" -ge 30 ] || after=600
-            [ "$(power '[AC][Display]' LockBeforeTurnOffDisplay true)" = false ] || dark="$lock; $dark"
-            set -- "$@" timeout "$after" "$dark" resume "$light"
-        fi
-        # once locked it goes dark after a minute
-        set -- "$@" timeout 60 "[ ! -e '$MADE/locked' ] || wlopm --off '*'" resume "$light"
+    # `awake`: a film or a call asked to keep the screen on (shellbus.cpp)
+    unless="[ -e '$MADE/awake' ] ||"
+    if [ "$(choice powerdevilrc '[AC][Display]' TurnOffDisplayWhenIdle true)" != false ]; then
+        after=$(choice powerdevilrc '[AC][Display]' TurnOffDisplayIdleTimeoutSec 600 | tr -cd 0-9)
+        [ "${after:-0}" -ge 30 ] || after=600
+        [ "$(choice powerdevilrc '[AC][Display]' LockBeforeTurnOffDisplay true)" = false ] || dark="$lock; $dark"
+        set -- "$@" timeout "$after" "$unless { $dark; }" resume "$light"
     fi
+    if [ "$(choice kscreenlockerrc '[Daemon]' Autolock false)" = true ]; then
+        minutes=$(choice kscreenlockerrc '[Daemon]' Timeout 5 | tr -cd 0-9)
+        [ "${minutes:-0}" -ge 1 ] || minutes=5
+        set -- "$@" timeout $((minutes * 60)) "$unless $lock"
+    fi
+    # once locked it goes dark after a minute
+    set -- "$@" timeout 60 "[ ! -e '$MADE/locked' ] || wlopm --off '*'" resume "$light"
     exec swayidle -w "$@"
     ;;
 *)
-    exec systemctl --user start raye-desktop-lock.service
+    # a start that was skipped is no error for systemctl: look at the result
+    systemctl --user start raye-desktop-lock.service
+    systemctl --user is-active --quiet raye-desktop-lock.service && exit
+    notify-send -u critical "Raye" "The screen could not be locked." 2>/dev/null
+    exit 1
     ;;
 esac

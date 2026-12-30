@@ -84,8 +84,8 @@ public Q_SLOTS:
 
 Q_SIGNALS:
     void lock();
-    // the rules for an idle screen are others now
-    void awakeChanged();
+    // no app keeps the screen on any more: the waiting starts again
+    void rested();
 
 private:
     void left(const QString &caller);

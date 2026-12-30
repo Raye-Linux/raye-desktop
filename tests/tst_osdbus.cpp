@@ -36,7 +36,7 @@ private Q_SLOTS:
         QVERIFY(QFile(awake).open(QIODevice::WriteOnly)); // of a shell that crashed
         ScreenSaverBus bus(dir.path());
         QVERIFY(!QFile::exists(awake));
-        QSignalSpy changed(&bus, &ScreenSaverBus::awakeChanged);
+        QSignalSpy rested(&bus, &ScreenSaverBus::rested);
         const uint film = bus.Inhibit(u"film"_s, u"plays"_s);
         const uint call = bus.Inhibit(u"call"_s, u"on"_s);
         QVERIFY(film != call && QFile::exists(awake));
@@ -45,7 +45,7 @@ private Q_SLOTS:
         bus.UnInhibit(call);
         bus.UnInhibit(call);
         QVERIFY(!QFile::exists(awake));
-        QCOMPARE(changed.count(), 2);
+        QCOMPARE(rested.count(), 1);
         QVERIFY(!bus.GetActive());
         QVERIFY(QFile(dir.path() + u"/locked"_s).open(QIODevice::WriteOnly));
         QVERIFY(bus.GetActive());

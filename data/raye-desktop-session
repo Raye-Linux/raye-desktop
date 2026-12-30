@@ -81,6 +81,12 @@ export XDG_MENU_PREFIX=raye-
 export RAYE_PROFILE=raye
 export RAYE_DESKTOP=1
 
+# One Raye Desktop per account: a second one would share, and end, the lock and
+# the services of the first. The one before may still be on its way out.
+if [ -n "${XDG_RUNTIME_DIR:-}" ] && mkdir -p "$XDG_RUNTIME_DIR/raye-desktop" && exec 9> "$XDG_RUNTIME_DIR/raye-desktop/session"; then
+    flock -w 10 9 || { echo "raye-desktop-session: already open for this account" >&2; exit 1; }
+fi
+
 # Straight from another desktop the account's service manager is the same, and
 # its shell would start again on our screen. Unless it is really open elsewhere.
 open_elsewhere() {
@@ -112,7 +118,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-labwc -C "$use" &
+labwc -C "$use" 9>&- & # the apps must not hold the lock
 compositor=$!
 # sh runs a trap only once the program in front is done: labwc is in the back
 trap 'kill -TERM "$compositor" 2>/dev/null' HUP INT TERM
