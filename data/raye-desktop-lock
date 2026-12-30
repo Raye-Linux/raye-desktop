@@ -13,6 +13,7 @@ set -u
 
 SYSTEM="${RAYE_LOCK_DATA:-/usr/share/raye/desktop/lock}"
 MADE="${XDG_RUNTIME_DIR:?}/raye-desktop"
+WALLPAPER=/usr/share/wallpapers/Raye/contents/images/1920x1080.png
 
 # choice FILE GROUP KEY DEFAULT: one of Raye Settings' choices for the screen
 choice() {
@@ -64,14 +65,31 @@ locker() {
     } 3>&1
 }
 
+# without 3D (most virtual machines) hyprlock locks but its picture stays black
+software() {
+    eglinfo -B -p wayland 2>/dev/null | grep -qiE 'llvmpipe|softpipe|swrast'
+}
+
+plain() {
+    set -- -c 0e0a17 --font Inter --indicator-idle-visible --indicator-radius 72 --indicator-thickness 6 \
+        --ring-color 7b3cff --inside-color 1a1028e6 --line-uses-inside --separator-color 00000000 \
+        --key-hl-color f3eaff --bs-hl-color ff6b8a --text-color f3eaff \
+        --ring-ver-color 7b3cff --inside-ver-color 1a1028e6 --text-ver-color f3eaff \
+        --ring-wrong-color ff6b8a --inside-wrong-color 1a1028e6 --text-wrong-color ff6b8a \
+        --ring-clear-color b9a8d6 --inside-clear-color 1a1028e6 --text-clear-color f3eaff
+    [ ! -r "$WALLPAPER" ] || set -- "$@" -s fill -i "$WALLPAPER"
+    locker '' sh -c 'exec swaylock -R 1 "$@" 2>/dev/null' sh "$@"
+}
+
 case "${1:-}" in
 --run)
     mkdir -p "$MADE" && words > "$MADE/hyprlock.conf"
     : > "$MADE/locked"
     rm -f "$MADE/ready"
-    status=$(locker onLockLocked stdbuf -oL hyprlock -c "$MADE/hyprlock.conf")
+    status=1
+    software || status=$(locker onLockLocked stdbuf -oL hyprlock -c "$MADE/hyprlock.conf")
     # without it, or when it breaks: the plain one, never an open screen
-    [ "$status" = 0 ] || { rm -f "$MADE/ready"; status=$(locker '' sh -c 'exec swaylock -c 0e0a17 -R 1 2>/dev/null'); }
+    [ "$status" = 0 ] || { rm -f "$MADE/ready"; status=$(plain); }
     [ "$status" = 0 ] || exit 1
     rm -f "$MADE/locked"
     ;;
