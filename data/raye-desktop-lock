@@ -13,7 +13,6 @@ set -u
 
 SYSTEM="${RAYE_LOCK_DATA:-/usr/share/raye/desktop/lock}"
 MADE="${XDG_RUNTIME_DIR:?}/raye-desktop"
-WALLPAPER=/usr/share/wallpapers/Raye/contents/images/1920x1080.png
 
 # choice FILE GROUP KEY DEFAULT: one of Raye Settings' choices for the screen
 choice() {
@@ -67,24 +66,31 @@ locker() {
 
 # software SECONDS: true without 3D (most virtual machines), where hyprlock
 # locks but its picture stays black. Asked once when the session starts, for a
-# cold disk answers too slowly for a lock; no answer counts as 3D.
+# cold disk answers too slowly for a lock; no answer counts as no 3D, for
+# swaylock is seen everywhere.
 software() {
     if [ ! -e "$MADE/graphics" ]; then
         timeout "$1" eglinfo -B -p wayland > "$MADE/graphics.$$" 2>/dev/null
         ! grep -qi renderer "$MADE/graphics.$$" || mv -f "$MADE/graphics.$$" "$MADE/graphics"
         rm -f "$MADE/graphics.$$"
     fi
-    grep -qiE 'llvmpipe|softpipe|swrast' "$MADE/graphics" 2>/dev/null
+    [ ! -e "$MADE/graphics" ] || grep -qiE 'llvmpipe|softpipe|swrast' "$MADE/graphics"
 }
 
+# swaylock: a picture that says what to do, and a small ring only while typing
 plain() {
-    set -- -c 0e0a17 --font Inter --indicator-idle-visible --indicator-radius 72 --indicator-thickness 6 \
-        --ring-color 7b3cff --inside-color 1a1028e6 --line-uses-inside --separator-color 00000000 \
-        --key-hl-color f3eaff --bs-hl-color ff6b8a --text-color f3eaff \
-        --ring-ver-color 7b3cff --inside-ver-color 1a1028e6 --text-ver-color f3eaff \
-        --ring-wrong-color ff6b8a --inside-wrong-color 1a1028e6 --text-wrong-color ff6b8a \
-        --ring-clear-color b9a8d6 --inside-clear-color 1a1028e6 --text-clear-color f3eaff
-    [ ! -r "$WALLPAPER" ] || set -- "$@" -s fill -i "$WALLPAPER"
+    language=${LANGUAGE:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}}
+    picture=$SYSTEM/plain-$(printf '%.2s' "$language").png
+    [ -r "$picture" ] || picture=$SYSTEM/plain-en.png
+    set -- -c 111114 --font Inter --indicator-radius 44 --indicator-thickness 4
+    for state in '' -ver -clear -caps-lock; do
+        set -- "$@" "--ring$state-color" 5c5868 "--inside$state-color" 111114 "--text$state-color" f3eaff \
+            "--line$state-color" 00000000
+    done
+    set -- "$@" --ring-wrong-color ff6b8a --inside-wrong-color 111114 --text-wrong-color ffb3c4 \
+        --line-wrong-color 00000000 --separator-color 00000000 --key-hl-color f3eaff --bs-hl-color b9a8d6 \
+        --caps-lock-key-hl-color f3eaff --caps-lock-bs-hl-color b9a8d6
+    [ ! -r "$picture" ] || set -- "$@" -s fill -i "$picture"
     locker '' sh -c 'exec swaylock -R 1 "$@" 2>/dev/null' sh "$@"
 }
 
