@@ -3,7 +3,7 @@
 # session's surroundings first.
 dbus-update-activation-environment --systemd \
     WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP \
-    XDG_DATA_DIRS XDG_MENU_PREFIX QT_QPA_PLATFORM QT_QPA_PLATFORMTHEME \
+    XDG_SEAT XDG_SEAT_PATH XDG_SESSION_PATH XDG_DATA_DIRS XDG_MENU_PREFIX QT_QPA_PLATFORM QT_QPA_PLATFORMTHEME \
     XCURSOR_THEME XCURSOR_SIZE LABWC_PID RAYE_PROFILE RAYE_DESKTOP >/dev/null 2>&1 || true
 
 # the size, place and rotation of each screen, before anything is drawn
