@@ -1,6 +1,9 @@
 // Qt's software drawing is for PCs without 3D only.
 #include "graphics.h"
 
+#include <QQmlEngine>
+#include <QQuickItem>
+#include <QQuickView>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -32,6 +35,49 @@ private Q_SLOTS:
     {
         QVERIFY(!Graphics::without3d(QStringLiteral("/nowhere/graphics")));
     }
+    // the way a view loads it: the picture of an account stays round
+    void picturesHaveRoundCorners()
+    {
+        QQuickWindow::setGraphicsApi(QSGRendererInterface::Software);
+        QCOMPARE(QQuickWindow::sceneGraphBackend(), QStringLiteral("software"));
+        QTemporaryDir dir;
+        QImage picture(80, 40, QImage::Format_RGB32);
+        picture.fill(Qt::red);
+        QVERIFY(picture.save(dir.filePath(QStringLiteral("face.png"))));
+        Graphics::WithoutShaders withoutShaders;
+        QQuickView view;
+        view.engine()->addUrlInterceptor(&withoutShaders);
+        view.setColor(Qt::blue);
+        view.setInitialProperties({{QStringLiteral("source"), QUrl::fromLocalFile(dir.filePath(QStringLiteral("face.png")))},
+                                   {QStringLiteral("radius"), 20},
+                                   {QStringLiteral("sourceSize"), QSize(64, 64)},
+                                   {QStringLiteral("fillMode"), 2}, // PreserveAspectCrop
+                                   {QStringLiteral("width"), 40},
+                                   {QStringLiteral("height"), 40}});
+        view.setSource(QUrl(QStringLiteral("file:///usr/qml/org/kde/kirigami/primitives/ShadowedImage.qml")));
+        QVERIFY2(view.status() == QQuickView::Ready, qPrintable(view.errors().isEmpty() ? QString() : view.errors().first().toString()));
+        view.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&view));
+        QTRY_COMPARE(view.grabWindow().pixelColor(20, 20), QColor(Qt::red));
+        QCOMPARE(view.rootObject()->property("status").toInt(), 1);
+        const QImage seen = view.grabWindow();
+        for (const QPoint &edge : {QPoint(20, 1), QPoint(1, 20), QPoint(38, 20), QPoint(20, 38)})
+            QCOMPARE(seen.pixelColor(edge), QColor(Qt::red));
+        for (const QPoint &corner : {QPoint(1, 1), QPoint(38, 1), QPoint(1, 38), QPoint(38, 38)})
+            QCOMPARE(seen.pixelColor(corner), QColor(Qt::blue));
+
+        // the cover of the next song
+        picture.fill(Qt::green);
+        QVERIFY(picture.save(dir.filePath(QStringLiteral("next.png"))));
+        view.rootObject()->setProperty("source", QUrl::fromLocalFile(dir.filePath(QStringLiteral("next.png"))));
+        QTRY_COMPARE(view.grabWindow().pixelColor(20, 20), QColor(Qt::green));
+
+        // the views show a letter or a note instead, by these numbers of Image
+        view.rootObject()->setProperty("source", QUrl(QStringLiteral("file:///nowhere/face.png")));
+        QTRY_COMPARE(view.rootObject()->property("status").toInt(), 3);
+        view.rootObject()->setProperty("source", QUrl());
+        QTRY_COMPARE(view.rootObject()->property("status").toInt(), 0);
+    }
 };
-QTEST_GUILESS_MAIN(GraphicsTest)
+QTEST_MAIN(GraphicsTest)
 #include "tst_graphics.moc"

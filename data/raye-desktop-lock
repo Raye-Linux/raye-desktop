@@ -72,7 +72,7 @@ locker() {
 # swaylock is seen everywhere.
 software() {
     if [ ! -e "$MADE/graphics" ]; then
-        timeout "$1" eglinfo -B -p wayland > "$MADE/graphics.$$" 2>/dev/null
+        timeout -k 1 "$1" eglinfo -B -p wayland > "$MADE/graphics.$$" 2>/dev/null
         ! grep -qi renderer "$MADE/graphics.$$" || mv -f "$MADE/graphics.$$" "$MADE/graphics"
         rm -f "$MADE/graphics.$$"
     fi

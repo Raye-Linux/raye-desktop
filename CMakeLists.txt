@@ -60,7 +60,7 @@ qt_add_qml_module(raye-desktop-shell
     DEPENDENCIES QtQuick
     SOURCES host/notifications.cpp host/notifications.h host/agenda.cpp host/agenda.h host/appinfo.cpp host/appinfo.h host/core.cpp host/core.h host/desktop.cpp host/desktop.h
         host/devices.cpp host/devices.h host/lastpicture.cpp host/lastpicture.h host/raye_desktop_core.h
-        host/plasmascript.cpp host/plasmascript.h
+        host/plasmascript.cpp host/plasmascript.h host/roundpicture.cpp host/roundpicture.h
         host/sessionend.cpp host/sessionend.h host/shellbus.cpp host/shellbus.h host/tasks.cpp host/tasks.h host/tray.cpp host/tray.h host/views.cpp host/views.h
     QML_FILES ${_qml_files})
 # bytecode only: Qt 6.10's C++ for calls on Folder View's model (refresh,
@@ -78,6 +78,7 @@ while(compat)
     list(APPEND compat_files ${file})
 endwhile()
 qt_add_resources(raye-desktop-shell compat PREFIX /raye-compat FILES ${compat_files})
+qt_add_resources(raye-desktop-shell software PREFIX /raye-software BASE host/software FILES host/software/ShadowedImage.qml)
 target_link_libraries(raye-desktop-shell PRIVATE core
     Qt6::Gui Qt6::Widgets Qt6::Qml Qt6::Quick Qt6::DBus
     KF6::ConfigCore KF6::CoreAddons KF6::I18n KF6::I18nQml PkgConfig::GIO KF6::WindowSystem

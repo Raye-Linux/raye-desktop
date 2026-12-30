@@ -32,6 +32,11 @@ for agent in /usr/lib/*/libexec/raye-polkit-agent /usr/libexec/raye-polkit-agent
     fi
 done
 
-wait "$graphics"
+# a graphics driver that hangs must not keep the desktop away
+tries=0
+while kill -0 "$graphics" 2>/dev/null && [ "$tries" -lt 60 ]; do
+    sleep 0.1
+    tries=$((tries + 1))
+done
 # the shell, Raye's services and the apps that start with the session
 systemctl --user start raye-desktop-session.target >/dev/null 2>&1 || raye-desktop-shell >/dev/null 2>&1 &

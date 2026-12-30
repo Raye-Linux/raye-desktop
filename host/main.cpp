@@ -160,7 +160,10 @@ int main(int argc, char **argv)
         && Graphics::without3d(qEnvironmentVariable("XDG_RUNTIME_DIR") + QStringLiteral("/raye-desktop/graphics")))
         QQuickWindow::setGraphicsApi(QSGRendererInterface::Software);
 
+    Graphics::WithoutShaders withoutShaders; // outlives the engine
     QQmlApplicationEngine engine;
+    if (QQuickWindow::sceneGraphBackend() == QLatin1String("software"))
+        engine.addUrlInterceptor(&withoutShaders);
     Notifications::registerViewAdapters(engine);
     KLocalization::setupLocalizedContext(&engine);
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); },
