@@ -6,6 +6,11 @@ use std::collections::VecDeque;
 
 const DEFAULT_MAX_ENTRIES: usize = 200;
 const DEFAULT_EXPIRE_MS: u64 = 5_000;
+/// Any program can send one, and 200 of them stay in memory and on the disk.
+const LONGEST_LINE: usize = 1024;
+const LONGEST_BODY: usize = 16 * 1024;
+const MOST_ACTIONS: usize = 16;
+const CRITICAL: u8 = 2;
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -24,23 +29,46 @@ pub struct Notification {
     pub expired: bool,
     pub transient: bool,
     pub resident: bool,
+    /// The program that sent it, for its name and icon.
+    #[serde(default)]
+    pub desktop_entry: String,
+    /// When it came, on a clock nobody sets (`clock`): created_ms is the hour
+    /// of the wall and may jump.
+    #[serde(skip)]
+    shown_ms: u64,
 }
 
 impl Notification {
-    fn is_toast_active(&self, now_ms: u64) -> bool {
-        if self.dismissed || self.expired {
-            return false;
+    /// How long its toast stays. None: until somebody closes it, which is
+    /// also what a critical one gets when it does not say.
+    fn lasts(&self) -> Option<u64> {
+        match self.expire_ms {
+            0 => None,
+            given if given > 0 => Some(given as u64),
+            _ => (self.urgency < CRITICAL).then_some(DEFAULT_EXPIRE_MS),
         }
-        if self.expire_ms == 0 {
-            return true;
-        }
-        let ttl = if self.expire_ms < 0 {
-            DEFAULT_EXPIRE_MS
-        } else {
-            self.expire_ms as u64
-        };
-        now_ms.saturating_sub(self.created_ms) < ttl
     }
+
+    fn deadline(&self) -> Option<u64> {
+        if self.expired {
+            return None;
+        }
+        self.lasts().map(|ms| self.shown_ms.saturating_add(ms))
+    }
+
+    fn is_toast_active(&self, clock_ms: u64) -> bool {
+        !self.dismissed && !self.expired && self.deadline().is_none_or(|end| clock_ms < end)
+    }
+}
+
+fn shorten(mut text: String, longest: usize) -> String {
+    if text.len() > longest {
+        let end = (0..=longest).rev().find(|&at| text.is_char_boundary(at)).unwrap_or(0);
+        text.truncate(end);
+        text.push('…');
+        text.shrink_to_fit(); // cut or not, it would keep all its memory
+    }
+    text
 }
 
 pub struct NotificationStore {
@@ -87,8 +115,9 @@ impl NotificationStore {
                 existing.urgency = urgency;
                 existing.expire_ms = expire_ms;
                 existing.read = false;
-                existing.dismissed = self.do_not_disturb && urgency < 2;
+                existing.dismissed = self.do_not_disturb && urgency < CRITICAL;
                 existing.created_ms = now_ms;
+                existing.shown_ms = now_ms;
                 existing.expired = false;
                 existing.actions.clear();
                 existing.transient = false;
@@ -108,12 +137,14 @@ impl NotificationStore {
             urgency,
             expire_ms,
             read: false,
-            dismissed: self.do_not_disturb && urgency < 2,
+            dismissed: self.do_not_disturb && urgency < CRITICAL,
             created_ms: now_ms,
+            shown_ms: now_ms,
             actions: Vec::new(),
             expired: false,
             transient: false,
             resident: false,
+            desktop_entry: String::new(),
         };
         self.notifications.push_back(n);
         while self.notifications.len() > self.max_entries {
@@ -148,7 +179,7 @@ impl NotificationStore {
             return self
                 .notifications
                 .iter()
-                .filter(|n| n.urgency >= 2 && n.is_toast_active(now_ms))
+                .filter(|n| n.urgency >= CRITICAL && n.is_toast_active(now_ms))
                 .collect();
         }
         self.notifications
@@ -166,8 +197,8 @@ use async_channel::Sender;
 use futures_lite::future;
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use zbus::{fdo, object_server::SignalEmitter, zvariant::OwnedValue};
 
 const PATH: &str = "/org/freedesktop/Notifications";
@@ -180,16 +211,10 @@ fn now() -> u64 {
         .as_millis() as u64
 }
 
-impl Notification {
-    fn deadline(&self) -> Option<u64> {
-        if self.expired || self.expire_ms == 0 {
-            return None;
-        }
-        Some(
-            self.created_ms
-                .saturating_add(u64::try_from(self.expire_ms).unwrap_or(DEFAULT_EXPIRE_MS)),
-        )
-    }
+/// Milliseconds since the shell started, whatever happens to the wall clock.
+fn clock() -> u64 {
+    static START: OnceLock<Instant> = OnceLock::new();
+    START.get_or_init(Instant::now).elapsed().as_millis() as u64
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -249,6 +274,8 @@ impl State {
                 .cloned()
                 .collect(),
         };
+        // a shell that ended halfway may have had our number
+        let _ = std::fs::remove_file(&temp);
         let mut out = std::fs::OpenOptions::new()
             .create_new(true)
             .write(true)
@@ -263,13 +290,11 @@ impl State {
         result
     }
 
-    fn deadline(&self) -> Option<u64> {
-        self.store
-            .notifications
-            .iter()
-            .filter_map(Notification::deadline)
-            .chain((self.until != 0).then_some(self.until))
-            .min()
+    /// How long nothing happens by itself. None: until asked.
+    fn wait(&self) -> Option<Duration> {
+        let toast = self.store.notifications.iter().filter_map(Notification::deadline).min();
+        let quiet = (self.until != 0).then(|| self.until.saturating_sub(now()));
+        toast.map(|end| end.saturating_sub(clock())).into_iter().chain(quiet).min().map(Duration::from_millis)
     }
 }
 
@@ -317,25 +342,30 @@ impl Server {
             .get("urgency")
             .and_then(|v| u8::try_from(v).ok())
             .unwrap_or(1)
-            .min(2);
+            .min(CRITICAL);
         let flag = |key: &str| {
             hints
                 .get(key)
                 .and_then(|v| bool::try_from(v).ok())
                 .unwrap_or(false)
         };
+        let text = |key: &str| hints.get(key).and_then(|v| <&str>::try_from(v).ok()).unwrap_or_default().to_owned();
+        let mut few = Vec::with_capacity(actions.len().min(2 * MOST_ACTIONS));
+        few.extend(actions.into_iter().take(2 * MOST_ACTIONS).map(|a| shorten(a, LONGEST_LINE)));
         let n = Notification {
             id: replaces_id,
-            app_name,
-            app_icon,
-            summary,
-            body,
-            actions,
+            app_name: shorten(app_name, LONGEST_LINE),
+            app_icon: shorten(app_icon, LONGEST_LINE),
+            summary: shorten(summary, LONGEST_LINE),
+            body: shorten(body, LONGEST_BODY),
+            actions: few,
+            desktop_entry: shorten(text("desktop-entry"), LONGEST_LINE),
             urgency,
             expire_ms: expire_timeout,
             read: false,
             dismissed: false,
             created_ms: now(),
+            shown_ms: clock(),
             expired: false,
             transient: flag("transient"),
             resident: flag("resident"),
@@ -419,21 +449,22 @@ impl Notifications {
         bus.object_server()
             .at(PATH, Server(self.commands.clone()))
             .await?;
-        bus.request_name_with_flags(NAME, fdo::RequestNameFlags::DoNotQueue.into())
-            .await?;
+        // another server that is there first keeps it; ours follows when it ends
+        if bus.request_name_with_flags(NAME, Default::default()).await? == fdo::RequestNameReply::InQueue {
+            eprintln!("raye-desktop: another program shows the notifications for now");
+        }
         let emitter = SignalEmitter::new(&bus, PATH)?;
         loop {
             let store = &state.store;
             let mut entries = store.history();
             entries.reverse();
-            let toast = store.active_toasts(now()).last().map(|n| n.id);
+            let toast = store.active_toasts(clock()).last().map(|n| n.id);
             *self.snapshot.lock().unwrap_or_else(|e| e.into_inner()) = serde_json::json!({
                 "entries":entries, "until":state.until, "unread":store.unread_count(),"toast":toast
             });
             changed();
             let receive = async { rx.recv().await.unwrap_or(Command::Tick) };
-            let command = if let Some(deadline) = state.deadline() {
-                let delay = Duration::from_millis(deadline.saturating_sub(now()));
+            let command = if let Some(delay) = state.wait() {
                 future::or(
                     async {
                         async_io::Timer::after(delay).await;
@@ -445,7 +476,9 @@ impl Notifications {
             } else {
                 receive.await
             };
-            state.apply(command, &emitter).await?;
+            if let Err(e) = state.apply(command, &emitter).await {
+                eprintln!("raye-desktop: a program was not told about its notification: {e}");
+            }
             if let Err(e) = state.save() {
                 eprintln!("raye-desktop: saving notification history: {e}");
             }
@@ -467,9 +500,11 @@ impl State {
                     n.body,
                     n.urgency,
                     n.expire_ms,
-                    n.created_ms,
+                    n.shown_ms,
                 );
                 if let Some(entry) = store.notifications.iter_mut().find(|e| e.id == id) {
+                    entry.created_ms = n.created_ms;
+                    entry.desktop_entry = n.desktop_entry;
                     entry.actions = n.actions;
                     entry.transient = n.transient;
                     entry.resident = n.resident;
@@ -525,8 +560,9 @@ impl State {
                     self.until = 0;
                     store.do_not_disturb = false;
                 }
+                let clock = clock();
                 for entry in &mut store.notifications {
-                    if entry.deadline().is_some_and(|d| d <= time) {
+                    if entry.deadline().is_some_and(|d| d <= clock) {
                         entry.expired = true;
                         entry.actions.clear();
                         Server::notification_closed(to, entry.id, 1).await?;
@@ -669,6 +705,40 @@ mod tests {
         let after = store.active_toasts(1200);
         assert_eq!(after.len(), 1);
         assert_eq!(after[0].summary, "Sticky");
+    }
+
+    #[test]
+    fn a_critical_one_stays_until_closed_unless_it_says_how_long() {
+        let mut store = NotificationStore::new(10);
+        let mut add = |urgency, expire| {
+            store.notify(0, "power".into(), "".into(), "Battery".into(), "".into(), urgency, expire, 100)
+        };
+        let (normal, critical, short) = (add(1, -1), add(2, -1), add(2, 1000));
+        let shown = |s: &NotificationStore, at| s.active_toasts(at).iter().map(|n| n.id).collect::<Vec<_>>();
+        assert_eq!(shown(&store, 200), [normal, critical, short]);
+        assert_eq!(shown(&store, 1_000_000), [critical]);
+    }
+
+    #[test]
+    fn a_long_text_is_cut_between_two_letters() {
+        assert_eq!(shorten("abc".into(), 3), "abc");
+        assert_eq!(shorten("aéé".into(), 4), "aé…");
+        assert_eq!(shorten("é".repeat(LONGEST_BODY), LONGEST_BODY).len(), LONGEST_BODY + '…'.len_utf8());
+    }
+
+    #[test]
+    fn what_a_shell_left_halfway_does_not_stop_the_next_one_from_saving() {
+        let file = std::env::temp_dir().join(format!("raye-stale-{}.json", std::process::id()));
+        let temp = file.with_extension(format!("{}.tmp", std::process::id()));
+        std::fs::write(&temp, "half").unwrap();
+        State::load(file.clone()).save().unwrap();
+        assert!(file.exists() && !temp.exists());
+        // and a history without the newer names is still read
+        let old = r#"{"until":0,"next_id":2,"entries":[{"id":1,"appName":"a","appIcon":"","summary":"s","body":"","urgency":1,
+            "expireMs":0,"read":false,"dismissed":false,"createdMs":5,"actions":[],"expired":false,"transient":false,"resident":false}]}"#;
+        std::fs::write(&file, old).unwrap();
+        assert_eq!(State::load(file.clone()).store.history().len(), 1);
+        std::fs::remove_file(file).unwrap();
     }
 
     #[test]
