@@ -15,6 +15,8 @@ qt_add_resources(tst_graphics software PREFIX /raye-software BASE ../host/softwa
 target_link_libraries(tst_graphics PRIVATE Qt6::Quick Qt6::Test)
 add_test(NAME graphics COMMAND tst_graphics)
 set_tests_properties(graphics PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
+add_test(NAME graphics_scaled COMMAND tst_graphics)
+set_tests_properties(graphics_scaled PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_SCALE_FACTOR=2")
 
 add_executable(tst_plasmascript tst_plasmascript.cpp ../host/plasmascript.cpp ../host/plasmascript.h)
 target_include_directories(tst_plasmascript PRIVATE ../host)

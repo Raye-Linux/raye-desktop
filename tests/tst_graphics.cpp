@@ -7,6 +7,8 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <sys/stat.h>
+
 class GraphicsTest : public QObject
 {
     Q_OBJECT
@@ -61,16 +63,33 @@ private Q_SLOTS:
         QTRY_COMPARE(view.grabWindow().pixelColor(20, 20), QColor(Qt::red));
         QCOMPARE(view.rootObject()->property("status").toInt(), 1);
         const QImage seen = view.grabWindow();
+        const int scale = seen.width() / view.width(); // the ratio it says is always 1
         for (const QPoint &edge : {QPoint(20, 1), QPoint(1, 20), QPoint(38, 20), QPoint(20, 38)})
-            QCOMPARE(seen.pixelColor(edge), QColor(Qt::red));
+            QCOMPARE(seen.pixelColor(edge * scale), QColor(Qt::red));
         for (const QPoint &corner : {QPoint(1, 1), QPoint(38, 1), QPoint(1, 38), QPoint(38, 38)})
-            QCOMPARE(seen.pixelColor(corner), QColor(Qt::blue));
+            QCOMPARE(seen.pixelColor(corner * scale), QColor(Qt::blue));
 
         // the cover of the next song
         picture.fill(Qt::green);
         QVERIFY(picture.save(dir.filePath(QStringLiteral("next.png"))));
         view.rootObject()->setProperty("source", QUrl::fromLocalFile(dir.filePath(QStringLiteral("next.png"))));
         QTRY_COMPARE(view.grabWindow().pixelColor(20, 20), QColor(Qt::green));
+
+        // sharp on a scaled screen: one line of the picture is one line there
+        QImage lines(40 * scale, 40 * scale, QImage::Format_RGB32);
+        for (int x = 0; x < lines.width(); ++x)
+            for (int y = 0; y < lines.height(); ++y)
+                lines.setPixelColor(x, y, x % 2 ? Qt::red : Qt::black);
+        QVERIFY(lines.save(dir.filePath(QStringLiteral("lines.png"))));
+        view.rootObject()->setProperty("source", QUrl::fromLocalFile(dir.filePath(QStringLiteral("lines.png"))));
+        QTRY_COMPARE(view.grabWindow().pixelColor(20 * scale + 1, 20 * scale), QColor(Qt::red));
+        QCOMPARE(view.grabWindow().pixelColor(20 * scale, 20 * scale), QColor(Qt::black));
+
+        // only files: a pipe would hold up the shell
+        const QString pipe = dir.filePath(QStringLiteral("pipe"));
+        QCOMPARE(mkfifo(qPrintable(pipe), 0600), 0);
+        view.rootObject()->setProperty("source", QUrl::fromLocalFile(pipe));
+        QTRY_COMPARE(view.rootObject()->property("status").toInt(), 3);
 
         // the views show a letter or a note instead, by these numbers of Image
         view.rootObject()->setProperty("source", QUrl(QStringLiteral("file:///nowhere/face.png")));

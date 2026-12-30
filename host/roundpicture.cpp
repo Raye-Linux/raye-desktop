@@ -1,9 +1,11 @@
 #include "roundpicture.h"
 
+#include <QFileInfo>
 #include <QImageReader>
 #include <QNetworkAccessManager>
 #include <QPainter>
 #include <QQmlEngine>
+#include <QQuickWindow>
 
 namespace
 {
@@ -84,8 +86,15 @@ void RoundPicture::load()
         update();
         return;
     }
-    setStatus(Loading);
     const QUrl url = m_source.isRelative() ? QUrl::fromLocalFile(m_source.path()) : m_source;
+    // a pipe, say, would hold up the whole shell
+    if (url.isLocalFile() && !QFileInfo(url.toLocalFile()).isFile()) {
+        m_picture = QImage();
+        setStatus(Error);
+        update();
+        return;
+    }
+    setStatus(Loading);
     QNetworkReply *reply = engine->networkAccessManager()->get(QNetworkRequest(url));
     m_reply = reply;
     connect(reply, &QNetworkReply::finished, this, [this, reply] { loaded(reply); });
@@ -110,7 +119,7 @@ void RoundPicture::loaded(QNetworkReply *reply)
 
 void RoundPicture::paint(QPainter *painter)
 {
-    const QSize pixels = (size() * painter->device()->devicePixelRatio()).toSize();
+    const QSize pixels = (size() * (window() ? window()->effectiveDevicePixelRatio() : 1)).toSize();
     if (m_picture.isNull() || pixels.isEmpty())
         return;
     // scaled before it is drawn: the painter alone skips pixels
