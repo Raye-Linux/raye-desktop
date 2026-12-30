@@ -6,7 +6,6 @@
 import QtQuick
 import QtQuick.Window
 import org.kde.layershell as LayerShell
-import org.kde.plasma.private.volume
 import org.raye.desktop
 import org.raye.shell
 
@@ -22,13 +21,15 @@ Window {
     property string what: ""
     property var told: null
     readonly property int gap: 24
+    // 100 % for the sound server (PA_VOLUME_NORM)
+    readonly property int fullVolume: 65536
 
     readonly property Item osd: loader.item
     readonly property var place: Logic.osdLayer(ShellTokens.barEdge, gap, osd ? osd.shadowRoom : 0)
     readonly property var shown: what === "told" ? told : Logic.osdFor(what, system ? {
         volume: system.volume,
         muted: system.muted,
-        micVolume: system.source ? Math.round(system.source.volume / PulseAudio.NormalVolume * 100) : 0,
+        micVolume: system.source ? Math.round(system.source.volume / popup.fullVolume * 100) : 0,
         micMuted: system.micMuted
     } : {})
 
