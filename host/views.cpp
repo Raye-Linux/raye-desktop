@@ -12,6 +12,7 @@
 #include <QFileInfo>
 #include <QHash>
 #include <QPluginLoader>
+#include <QQuickItem>
 #include <QRandomGenerator>
 #include <QStandardPaths>
 #include <QTimer>
@@ -55,7 +56,18 @@ void Views::keepReady(QQuickWindow *window, bool keep) const
 
 bool Views::hasFocus(const QWindow *window)
 {
-    for (const QWindow *w = QGuiApplication::focusWindow(); w; w = w->transientParent())
+    // our menus have no transient parent (compat/plasmacore/Dialog.qml): then
+    // it is the window of the item they are declared in
+    const auto opener = [](const QWindow *w) -> const QWindow * {
+        if (w->transientParent())
+            return w->transientParent();
+        const QObject *up = w->parent();
+        for (up = up ? up : static_cast<const QObject *>(w)->parent(); up; up = up->parent())
+            if (const auto *item = qobject_cast<const QQuickItem *>(up))
+                return item->window();
+        return nullptr;
+    };
+    for (const QWindow *w = QGuiApplication::focusWindow(); w; w = opener(w))
         if (w == window)
             return true;
     return false;

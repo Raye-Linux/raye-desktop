@@ -42,8 +42,8 @@ add_test(NAME translations COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/test_tran
 add_executable(tst_notifications tst_notifications.cpp ../host/notifications.cpp ../host/notifications.h
     ../host/appinfo.cpp ../host/appinfo.h)
 target_include_directories(tst_notifications PRIVATE ../host)
-set_source_files_properties(../host/compat/qmldir PROPERTIES QT_RESOURCE_ALIAS org/kde/notificationmanager/qmldir)
-qt_add_resources(tst_notifications compat PREFIX /raye-compat FILES ../host/compat/qmldir)
+set_source_files_properties(../host/compat/notificationmanager/qmldir PROPERTIES QT_RESOURCE_ALIAS org/kde/notificationmanager/qmldir)
+qt_add_resources(tst_notifications compat PREFIX /raye-compat FILES ../host/compat/notificationmanager/qmldir)
 target_link_libraries(tst_notifications PRIVATE core Qt6::Qml Qt6::DBus Qt6::Test PkgConfig::GIO)
 add_test(NAME notifications COMMAND dbus-run-session $<TARGET_FILE:tst_notifications>)
 set_tests_properties(notifications PROPERTIES TIMEOUT 30)

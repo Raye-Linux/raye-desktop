@@ -131,7 +131,7 @@ void Notifications::registerViewAdapters(QQmlEngine &engine)
 {
     // The installed quick settings views import this module. Where Plasma is
     // installed too there is one on the disk, with a server of its own: ours
-    // (compat/qmldir) is looked for first.
+    // (compat/notificationmanager) is looked for first.
     engine.addImportPath(u":/raye-compat"_s);
     qmlRegisterType<FocusSettings>("org.kde.notificationmanager", 1, 0, "Settings");
     qmlRegisterType<ActionCenterHistory>("org.kde.notificationmanager", 1, 0, "Notifications");
