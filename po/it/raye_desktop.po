@@ -20,3 +20,9 @@ msgstr "Desktop"
 
 msgid "Hidden icons"
 msgstr "Icone nascoste"
+
+msgid "End anyway"
+msgstr "Termina comunque"
+
+msgid "Some apps are still open"
+msgstr "Alcune app sono ancora aperte"

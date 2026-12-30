@@ -20,3 +20,9 @@ msgstr "Робочий стіл"
 
 msgid "Hidden icons"
 msgstr "Приховані значки"
+
+msgid "End anyway"
+msgstr "Усе одно завершити"
+
+msgid "Some apps are still open"
+msgstr "Деякі програми ще відкриті"

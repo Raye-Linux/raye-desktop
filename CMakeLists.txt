@@ -61,7 +61,7 @@ qt_add_qml_module(raye-desktop-shell
     SOURCES host/notifications.cpp host/notifications.h host/agenda.cpp host/agenda.h host/appinfo.cpp host/appinfo.h host/core.cpp host/core.h host/desktop.cpp host/desktop.h
         host/devices.cpp host/devices.h host/lastpicture.cpp host/lastpicture.h host/raye_desktop_core.h
         host/plasmascript.cpp host/plasmascript.h
-        host/shellbus.cpp host/shellbus.h host/tasks.cpp host/tasks.h host/tray.cpp host/tray.h host/views.cpp host/views.h
+        host/sessionend.cpp host/sessionend.h host/shellbus.cpp host/shellbus.h host/tasks.cpp host/tasks.h host/tray.cpp host/tray.h host/views.cpp host/views.h
     QML_FILES ${_qml_files})
 # bytecode only: Qt 6.10's C++ for calls on Folder View's model (refresh,
 # paste, undo from the menu) goes through a null pointer and ends the shell

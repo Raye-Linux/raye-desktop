@@ -20,3 +20,9 @@ msgstr "Escritorio"
 
 msgid "Hidden icons"
 msgstr "Iconos ocultos"
+
+msgid "End anyway"
+msgstr "Finalizar de todos modos"
+
+msgid "Some apps are still open"
+msgstr "Algunas aplicaciones siguen abiertas"

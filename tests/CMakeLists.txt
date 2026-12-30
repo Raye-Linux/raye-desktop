@@ -19,6 +19,12 @@ target_include_directories(tst_osdbus PRIVATE ../host)
 target_link_libraries(tst_osdbus PRIVATE Qt6::Qml Qt6::DBus Qt6::Test KF6::ConfigCore KF6::I18n)
 add_test(NAME osdbus COMMAND tst_osdbus)
 
+add_executable(tst_sessionend tst_sessionend.cpp ../host/sessionend.cpp ../host/sessionend.h ../host/core.cpp ../host/core.h
+    ../host/appinfo.cpp ../host/appinfo.h)
+target_include_directories(tst_sessionend PRIVATE ../host)
+target_link_libraries(tst_sessionend PRIVATE core Qt6::Gui Qt6::Qml Qt6::DBus Qt6::Test PkgConfig::GIO KF6::CoreAddons KF6::I18n)
+add_test(NAME sessionend COMMAND tst_sessionend)
+
 add_executable(tst_agenda tst_agenda.cpp ../host/agenda.cpp ../host/agenda.h)
 target_include_directories(tst_agenda PRIVATE ../host)
 target_compile_definitions(tst_agenda PRIVATE RAYE_CALENDAR_TOOL="${CMAKE_CURRENT_SOURCE_DIR}/fake-calendar-tool")

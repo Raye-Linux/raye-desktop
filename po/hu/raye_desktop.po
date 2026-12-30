@@ -20,3 +20,9 @@ msgstr "Asztal"
 
 msgid "Hidden icons"
 msgstr "Rejtett ikonok"
+
+msgid "End anyway"
+msgstr "Befejezés mindenképp"
+
+msgid "Some apps are still open"
+msgstr "Néhány alkalmazás még nyitva van"

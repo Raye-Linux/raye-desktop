@@ -11,6 +11,7 @@
 
 #include "core.h"
 #include "lastpicture.h"
+#include "sessionend.h"
 #include "shellbus.h"
 #include "stdioguard.h"
 
@@ -137,6 +138,8 @@ int main(int argc, char **argv)
     // Optional compatibility bus name for tools expecting org.kde.plasmashell
     own(ShellBus::plasmaService);
     own(ScreenSaverBus::service);
+    own(SessionEnd::service);
+    own(LogoutPrompt::service);
 
     keepPictureAtCrash(app);
 
@@ -148,6 +151,7 @@ int main(int argc, char **argv)
 
     // the notifications of every app come to this shell
     Notifications::self();
+    SessionEnd::serve(&app);
 
     QQmlApplicationEngine engine;
     Notifications::registerViewAdapters(engine);

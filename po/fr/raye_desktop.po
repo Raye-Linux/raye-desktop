@@ -20,3 +20,9 @@ msgstr "Bureau"
 
 msgid "Hidden icons"
 msgstr "Icônes cachées"
+
+msgid "End anyway"
+msgstr "Mettre fin quand même"
+
+msgid "Some apps are still open"
+msgstr "Des applications sont encore ouvertes"
