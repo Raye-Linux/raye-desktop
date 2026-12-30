@@ -10,7 +10,6 @@ project(raye-desktop LANGUAGES C CXX)
 
 set(QT_MIN_VERSION "6.8.0")
 set(KF6_MIN_VERSION "6.13.0")
-set(PLASMA_MIN_VERSION "6.3.0")
 
 find_package(ECM ${KF6_MIN_VERSION} REQUIRED NO_MODULE)
 set(CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
@@ -20,7 +19,6 @@ include(KDECompilerSettings NO_POLICY_SCOPE)
 
 find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Core Gui Widgets Qml Quick DBus Test)
 find_package(KF6 ${KF6_MIN_VERSION} REQUIRED COMPONENTS Config CoreAddons I18n WindowSystem)
-find_package(Plasma ${PLASMA_MIN_VERSION} REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(GIO REQUIRED IMPORTED_TARGET gio-unix-2.0)
 find_package(Wayland REQUIRED COMPONENTS Client)
@@ -71,7 +69,7 @@ set_target_properties(raye-desktop-shell PROPERTIES QT_QMLCACHEGEN_ARGUMENTS "--
 target_link_libraries(raye-desktop-shell PRIVATE core
     Qt6::Gui Qt6::Widgets Qt6::Qml Qt6::Quick Qt6::DBus
     KF6::ConfigCore KF6::CoreAddons KF6::I18n KF6::I18nQml PkgConfig::GIO KF6::WindowSystem
-    Wayland::Client Plasma::Plasma)
+    Wayland::Client)
 target_compile_definitions(raye-desktop-shell PRIVATE RAYE_CALENDAR_TOOL="${KDE_INSTALL_FULL_LIBEXECDIR}/raye-calendar-tool")
 install(TARGETS raye-desktop-shell ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
 

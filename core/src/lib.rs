@@ -7,6 +7,7 @@
 pub mod apps;
 pub mod clipboard;
 pub mod clips;
+pub mod drives;
 pub mod icons;
 pub mod link;
 pub mod notifications;
@@ -15,6 +16,7 @@ pub mod tray;
 pub mod tray_model;
 mod tray_watcher;
 
+use drives::Drives;
 use icons::Icons;
 use link::{Action, Link};
 use model::Query;
@@ -321,4 +323,54 @@ pub unsafe extern "C" fn raye_notifications_ask(
     if let Some(server) = server.as_ref() {
         server.ask(read(what), id, read(value));
     }
+}
+
+/// The removable drives, on a D-Bus connection and a thread of its own.
+#[no_mangle]
+pub extern "C" fn raye_drives_open(changed: Changed, context: *mut c_void) -> *mut Drives {
+    let host = Host(changed, context);
+    match Drives::open(move || host.tell()) {
+        Ok(drives) => Box::into_raw(Box::new(drives)),
+        Err(e) => {
+            eprintln!("raye-desktop: no removable drives: {e}");
+            std::ptr::null_mut()
+        }
+    }
+}
+
+/// `changed` is not called any more once this is back.
+///
+/// # Safety
+/// `drives` comes from raye_drives_open, or is null, and is not used again.
+#[no_mangle]
+pub unsafe extern "C" fn raye_drives_close(drives: *mut Drives) {
+    if !drives.is_null() {
+        drop(Box::from_raw(drives));
+    }
+}
+
+/// { devices, news }: the news are given once.
+///
+/// # Safety
+/// `drives` comes from raye_drives_open. Free the answer with raye_core_free.
+#[no_mangle]
+pub unsafe extern "C" fn raye_drives_state(drives: *const Drives) -> *mut c_char {
+    let Some(drives) = drives.as_ref() else { return give(&()) };
+    give(&serde_json::json!({ "devices": drives.devices(), "news": drives.news() }))
+}
+
+/// what: 0 mount a volume, 1 mount it and say where it is, 2 eject a drive.
+///
+/// # Safety
+/// `drives` comes from raye_drives_open, `id` is a NUL-terminated string.
+#[no_mangle]
+pub unsafe extern "C" fn raye_drives_ask(drives: *const Drives, what: u32, id: *const c_char) {
+    let Some(drives) = drives.as_ref() else { return };
+    let id = read(id).to_owned();
+    drives.ask(match what {
+        0 => drives::Ask::Mount(id),
+        1 => drives::Ask::Open(id),
+        2 => drives::Ask::Eject(id),
+        _ => return,
+    });
 }

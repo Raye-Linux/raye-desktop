@@ -20,7 +20,7 @@ The clock and quick settings share notification history and Do Not Disturb. The 
 `$XDG_STATE_HOME/raye-desktop/notifications.json` (normally under `~/.local/state`). This private file contains
 notification text. Transient notifications stay in memory. Clearing history removes the saved entries.
 The native views and the compatibility types used by raye-shell API 2 read the same Rust state.
-The removable drive applet still uses libplasma.
+Removable drives come from UDisks2 through the Rust core.
 
 ## Building & Testing
 

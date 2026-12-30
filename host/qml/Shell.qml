@@ -214,7 +214,14 @@ Item {
     Timer {
         running: true
         interval: 3000
-        onTriggered: desktopShell.drives = Devices.drives
+        onTriggered: {
+            desktopShell.drives = Devices
+            Devices.start()
+        }
+    }
+    Connections {
+        target: Devices
+        function onOpened(folder) { Launcher.openUrl(folder) }
     }
     Loader {
         id: drivesMenu

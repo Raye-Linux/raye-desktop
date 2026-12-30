@@ -109,6 +109,11 @@ QString AppInfo::lookup(const QString &windowClass)
     return findEntry(windowClass, true).value(u"id"_s).toString();
 }
 
+QVariantMap AppInfo::find(const QString &desktopId)
+{
+    return findEntry(desktopId, false);
+}
+
 QVariantMap AppInfo::forDesktopId(const QString &desktopId)
 {
     return findEntry(desktopId, false);

@@ -28,6 +28,9 @@ public:
     // { address: entry } for a client list
     Q_INVOKABLE QVariantMap forClients(const QVariantList &clients);
 
+    // an entry by its desktop id
+    static QVariantMap find(const QString &desktopId);
+
     // the desktop id for a class
     static QString lookup(const QString &windowClass);
 
