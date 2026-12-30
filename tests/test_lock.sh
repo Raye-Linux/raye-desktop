@@ -50,5 +50,6 @@ done
 LANG=sv_SE.UTF-8 run opened 0 "swaylock " 0
 grep -q '/plain-en.png' "$LOG.words" || fail "a language we do not have is not English"
 LANG=../x run opened 0 "swaylock " 0
+grep -q '^-R 1 -C /dev/null ' "$LOG.words" || fail "the account's own settings count"
 ! grep -q idle-visible "$LOG.words" || fail "the ring shows at rest"
 echo ok

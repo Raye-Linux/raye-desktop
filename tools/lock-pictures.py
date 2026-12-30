@@ -12,7 +12,7 @@ FONT = "/usr/share/fonts/opentype/inter/Inter-%s.otf"
 WORDS = {
     "en": ("Raye is locked.", "Type your password."),
     "fr": ("Raye est verrouillé.", "Tapez votre mot de passe."),
-    # Machine translation (2026-12), please review.
+    # Not yet checked by people who speak them (2026-12), please review.
     "de": ("Raye ist gesperrt.", "Geben Sie Ihr Kennwort ein."),
     "es": ("Raye está bloqueado.", "Escriba su contraseña."),
     "hu": ("A Raye zárolva van.", "Írja be a jelszavát."),

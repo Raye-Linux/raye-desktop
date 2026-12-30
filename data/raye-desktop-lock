@@ -77,12 +77,14 @@ software() {
     [ ! -e "$MADE/graphics" ] || grep -qiE 'llvmpipe|softpipe|swrast' "$MADE/graphics"
 }
 
-# swaylock: a picture that says what to do, and a small ring only while typing
+# swaylock: a picture that says what to do, and a small ring only while typing.
+# Without the account's own settings: "daemonize" there would end it at once with
+# 0, which means the right password here.
 plain() {
     language=${LANGUAGE:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}}
     picture=$SYSTEM/plain-$(printf '%.2s' "$language").png
     [ -r "$picture" ] || picture=$SYSTEM/plain-en.png
-    set -- -c 111114 --font Inter --indicator-radius 44 --indicator-thickness 4
+    set -- -C /dev/null -c 111114 --font Inter --indicator-radius 44 --indicator-thickness 4
     for state in '' -ver -clear -caps-lock; do
         set -- "$@" "--ring$state-color" 5c5868 "--inside$state-color" 111114 "--text$state-color" f3eaff \
             "--line$state-color" 00000000
