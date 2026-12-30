@@ -1,91 +1,454 @@
 #!/usr/bin/python3 -I
-"""Gives each screen of the labwc session the size, place, mode and rotation
-picked in Raye Settings (KWin keeps them in kwinoutputconfig.json).
+"""The size, place, mode and rotation of each screen in the labwc session.
 
-  raye-desktop-screens             at the sign-in, and when a screen is plugged in
-  raye-desktop-screens FILE JSON   only print the call, for the tests
+  raye-desktop-screens              gives each screen what was kept, when one is plugged in
+  raye-desktop-screens --start      the same at the sign-in
+  raye-desktop-screens --list       the screens as JSON, for Raye Settings
+  raye-desktop-screens --try JSON   shows a change; it goes back by itself unless it is kept
+  raye-desktop-screens --keep       keeps what is tried
+  raye-desktop-screens --back       goes back at once
+  raye-desktop-screens KWIN OURS NOW   only prints the call for these files, for the tests
 
-Only what differs is set. A screen the file does not know keeps labwc's choice,
-and a saved set is only used for exactly the screens that are there."""
+JSON for --try is a list with one object for each screen that changes:
+  [{"name": "DP-1", "enabled": true, "mode": {"width": 1920, "height": 1080, "refresh": 60.0},
+    "scale": 1.25, "transform": "90", "position": {"x": 0, "y": 0}}]
+Only "name" is needed. A change that is refused says why and ends with 1.
+
+What is kept goes to raye-desktop/screens.json, by maker, model and serial
+number, so a screen is known again on another port or dock. Until that file is
+there, what was picked in the KWin session counts (kwinoutputconfig.json, only
+read). Only what differs is set, and a saved set is only used for exactly the
+screens that are there."""
+import contextlib
+import fcntl
 import json
 import os
 import subprocess
 import sys
+import tempfile
+import time
+import uuid
 
 TURNS = {"Normal": "normal", "Rotated90": "90", "Rotated180": "180", "Rotated270": "270", "Flipped": "flipped",
          "Flipped90": "flipped-90", "Flipped180": "flipped-180", "Flipped270": "flipped-270"}
+IDENTITY = ("make", "model", "serial")
+CHANGES = ("enabled", "mode", "scale", "transform", "position")
+TRIAL_SECONDS = 17  # Raye Settings counts 15: a click in its last second still counts
+GIVES_UP = 600  # seconds the way back is tried when labwc does not answer
+SETS_KEPT = 100
+SAME_RATE = 0.5  # Hz
+SAME_SCALE = 0.005  # labwc tells the scale in steps of 1/256
+
+
+class Refused(Exception):
+    """A change that is not made, with the reason."""
 
 
 def number(value, low, high):
     return isinstance(value, (int, float)) and not isinstance(value, bool) and low <= value <= high
 
 
-def saved(text):
-    """The known screens by name, and the sets of them: name -> what it is in the set."""
+def a_mode(value):
+    return (isinstance(value, dict) and all(number(value.get(k), 1, 32767) for k in ("width", "height"))
+            and number(value.get("refresh"), 0, 1000))
+
+
+def a_place(value):
+    return isinstance(value, dict) and all(number(value.get(k), -32768, 32767) for k in "xy")
+
+
+VALID = {"enabled": lambda v: isinstance(v, bool), "mode": a_mode, "scale": lambda v: number(v, 0.5, 5),
+         "transform": lambda v: isinstance(v, str) and v in TURNS.values(), "position": a_place}
+
+
+# --- what is saved: a list of sets, each a list of screens ------------------
+
+def cleaned(screen):
+    """Only what is known and valid of a saved screen; None without a connector."""
+    if not isinstance(screen, dict) or not isinstance(screen.get("connector"), str):
+        return None
+    who = {k: screen[k] for k in IDENTITY if isinstance(screen.get(k), str)}
+    return {"connector": screen["connector"], **who, **{k: screen[k] for k in CHANGES if k in screen and VALID[k](screen[k])}}
+
+
+def from_ours(text):
+    """The sets of our own file; None when there is none that can be read."""
+    try:
+        sets = [[cleaned(s) for s in one] for one in json.loads(text)["sets"]]
+    except (ValueError, KeyError, TypeError, RecursionError):
+        return None
+    return [one for one in sets if one and None not in one]
+
+
+def kwin_screen(output):
+    if not isinstance(output, dict):
+        return None
+    mode = output.get("mode") if isinstance(output.get("mode"), dict) else {}
+    rate, turn = mode.get("refreshRate"), output.get("transform")
+    return cleaned({"connector": output.get("connectorName"), "scale": output.get("scale"),
+                    "transform": TURNS.get(turn) if isinstance(turn, str) else None,
+                    "mode": {**mode, "refresh": rate / 1000 if number(rate, 1, 1e6) else None}})
+
+
+def from_kwin(text):
+    """Each screen KWin's file knows, the last one of a port first, and then its sets."""
     try:
         parts = {p["name"]: p["data"] for p in json.loads(text)}
-        known = [o if isinstance(o, dict) and isinstance(o.get("connectorName"), str) else {} for o in parts.get("outputs", [])]
-        sets = [{known[o["outputIndex"]].get("connectorName"): o for o in s["outputs"]}
-                for s in parts.get("setups", []) if not s.get("lidClosed")]
-    except (ValueError, KeyError, TypeError, IndexError, AttributeError):
-        return {}, []
-    return {o.get("connectorName"): o for o in known}, sets
+        known = [kwin_screen(o) for o in parts.get("outputs", [])]
+        sets = [[cleaned({**(known[o["outputIndex"]] or {}), **{k: o[k] for k in ("enabled", "position") if k in o}})
+                 for o in s["outputs"]] for s in parts.get("setups", []) if not s.get("lidClosed")]
+    except (ValueError, KeyError, TypeError, IndexError, AttributeError, RecursionError):
+        return []
+    return [[k] for k in reversed(known) if k] + [one for one in sets if one and None not in one]
 
 
-def call(text, screens):
-    known, sets = saved(text)
-    here = {s["name"]: s for s in screens}
-    chosen = next((s for s in sets if set(s) == set(here)), {})
-    if chosen and not any(o.get("enabled", True) for o in chosen.values()):
-        chosen = {}  # never every screen off
-    # the last one that is on was unplugged: what is left must not stay dark
-    dark = not chosen and not any(s.get("enabled") for s in screens)
-    out = []
-    for name, now in here.items():
-        want, place, args = known.get(name) or {}, chosen.get(name) or {}, []
-        if place.get("enabled", True) is False:
-            out += ["--output", name, "--off"] if now.get("enabled") else []
-            continue
-        if (place or dark) and not now.get("enabled"):
-            args += ["--on"]
-        mode = want.get("mode") if isinstance(want.get("mode"), dict) else {}
-        size = (mode.get("width"), mode.get("height"))
-        rate = mode.get("refreshRate")
-        fits = [m for m in now.get("modes", []) if (m["width"], m["height"]) == size]
-        if fits and number(rate, 1, 1e6):
-            best = min(fits, key=lambda m: abs(m["refresh"] - rate / 1000))
-            if not best.get("current"):
-                args += ["--mode", "%dx%d@%.6fHz" % (*size, best["refresh"])]
-        scale = want.get("scale")
-        if number(scale, 0.5, 4) and abs(scale - now.get("scale", 1)) > 0.001:
-            args += ["--scale", "%g" % scale]
-        turn = TURNS.get(want.get("transform")) if isinstance(want.get("transform"), str) else None
-        if turn and turn != now.get("transform", "normal"):
-            args += ["--transform", turn]
-        at = place.get("position") if isinstance(place.get("position"), dict) else {}
-        if len(here) > 1 and all(number(at.get(k), -32768, 32767) for k in "xy"):
-            at = {k: int(at[k]) for k in "xy"}
-            if at != now.get("position"):
-                args += ["--pos", "%d,%d" % (at["x"], at["y"])]
-        if args:
-            out += ["--output", name, *args]
+def saved_sets(ours, kwin):
+    sets = from_ours(ours)
+    return from_kwin(kwin) if sets is None else sets
+
+
+def identity(screen):
+    return tuple(screen.get(k) or "" for k in IDENTITY)
+
+
+def paired(saved, screens):
+    """Which saved screen is which: name of a screen that is there -> what is saved.
+    Two of the same kind without a serial number are told apart by their port."""
+    left, out = list(saved), {}
+
+    def take(same):
+        for screen in screens:
+            found = next((s for s in left if screen["name"] not in out and same(s, screen)), None)
+            if found is not None:
+                out[screen["name"]] = found
+                left.remove(found)
+
+    take(lambda s, now: any(identity(s)) and identity(s) == identity(now) and s["connector"] == now["name"])
+    take(lambda s, now: any(identity(s)) and identity(s) == identity(now))
+    # one of the two does not say what it is: the port has to do
+    take(lambda s, now: s["connector"] == now["name"] and not (any(identity(s)) and any(identity(now))))
     return out
 
 
-def main():
-    if len(sys.argv) == 3:
-        texts = [open(name, encoding="utf-8").read() for name in sys.argv[1:]]
-        return print(" ".join(call(texts[0], json.loads(texts[1]))))
-    folder = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+def is_set_of(one, screens):
+    return len(one) == len(screens) == len(paired(one, screens))
+
+
+def remembered(sets, screens):
+    """What each screen gets: name -> changes. The place and whether it is on
+    only count in a set of exactly these screens."""
+    chosen = next((paired(one, screens) for one in sets if is_set_of(one, screens)), {})
+    out = {}
+    for screen in screens:
+        name = screen["name"]
+        seen = [pair[name] for pair in (paired(one, [screen]) for one in sets) if pair]
+        seen.sort(key=lambda s: not any(identity(s)))  # known by what it is, before known by its port
+        first = chosen.get(name, {})
+        look = {k: s[k] for s in reversed([first, *seen]) for k in ("mode", "scale", "transform") if k in s}
+        out[name] = {**look, **{k: first[k] for k in ("enabled", "position") if k in first}}
+    return out
+
+
+# --- from a wish to the call ------------------------------------------------
+
+def listed(screen, mode):
+    """The mode of the screen that is meant: the same size, the nearest rate."""
+    fits = [m for m in screen.get("modes", []) if (m["width"], m["height"]) == (mode["width"], mode["height"])]
+    return min(fits, key=lambda m: abs(m["refresh"] - mode["refresh"]), default=None)
+
+
+def all_dark(wants, screens):
+    return not any(wants.get(s["name"], {}).get("enabled", s.get("enabled")) for s in screens)
+
+
+def call(wants, screens):
+    """The arguments for wlr-randr, only for what differs. A screen that is off
+    does not tell its scale and rotation, so it always gets them."""
+    if all_dark(wants, screens):  # never every screen off, also when the last one that was on is unplugged
+        wants = {name: {**want, "enabled": True} for name, want in wants.items()}
+    out = []
+    for now in screens:
+        want, args = wants.get(now["name"]) or {}, []
+        if want.get("enabled") is False:
+            out += ["--output", now["name"], "--off"] if now.get("enabled") else []
+            continue
+        if want.get("enabled") and not now.get("enabled"):
+            args += ["--on"]
+        mode = listed(now, want["mode"]) if "mode" in want else None
+        if mode and not mode.get("current"):
+            args += ["--mode", "%dx%d@%.6fHz" % (mode["width"], mode["height"], mode["refresh"])]
+        if "scale" in want and abs(want["scale"] - (now.get("scale") or 0)) > SAME_SCALE:
+            args += ["--scale", "%g" % want["scale"]]
+        if "transform" in want and want["transform"] != now.get("transform"):
+            args += ["--transform", want["transform"]]
+        if "position" in want and len(screens) > 1:
+            at = {k: int(want["position"][k]) for k in "xy"}
+            if at != now.get("position"):
+                args += ["--pos", "%d,%d" % (at["x"], at["y"])]
+        if args:
+            out += ["--output", now["name"], *args]
+    return out
+
+
+def checked_one(wish, screen):
+    want = {k: v for k, v in wish.items() if k != "name"}
+    for key, value in want.items():
+        if key not in VALID or not VALID[key](value):
+            raise Refused("%s: %s cannot be used" % (screen["name"], key))
+    if "mode" in want:
+        mode = listed(screen, want["mode"])
+        if mode is None or abs(mode["refresh"] - want["mode"]["refresh"]) > SAME_RATE:
+            raise Refused("%s does not list this mode" % screen["name"])
+    return want
+
+
+def checked(text, screens):
+    """The wishes of --try, or Refused."""
     try:
-        with open(os.path.join(folder, "kwinoutputconfig.json"), encoding="utf-8") as file:
-            text = file.read()
+        wishes = json.loads(text)
+    except (ValueError, RecursionError):
+        raise Refused("this is not JSON") from None
+    if not isinstance(wishes, list) or not wishes or not all(isinstance(w, dict) for w in wishes):
+        raise Refused("a list of screens is needed")
+    here, wants = {s["name"]: s for s in screens}, {}
+    for wish in wishes:
+        name = wish.get("name")
+        if not isinstance(name, str) or name not in here:
+            raise Refused("there is no such screen")
+        if name in wants:
+            raise Refused("%s is there twice" % name)
+        wants[name] = checked_one(wish, here[name])
+    if all_dark(wants, screens):
+        raise Refused("one screen must stay on")
+    return wants
+
+
+# --- files ------------------------------------------------------------------
+
+def config(*path):
+    return os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), *path)
+
+
+def read(path):
+    try:
+        with open(path, encoding="utf-8") as file:
+            return file.read()
     except (OSError, ValueError):
-        return None  # nothing picked yet
-    screens = json.loads(subprocess.run(["wlr-randr", "--json"], capture_output=True, check=True, timeout=5).stdout)
-    args = call(text, screens)
-    return subprocess.run(["wlr-randr", *args], check=False, timeout=5).returncode if args else None
+        return ""
+
+
+def write(path, value):
+    """The whole file or nothing: never a half one."""
+    path = os.path.realpath(path)
+    os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+    handle, new = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".screens-")
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8") as file:
+            json.dump(value, file, indent=1)
+            file.flush()
+            os.fsync(file.fileno())
+        os.replace(new, path)
+    except BaseException:
+        os.unlink(new)
+        raise
+
+
+def saved():
+    return saved_sets(read(config("raye-desktop", "screens.json")), read(config("kwinoutputconfig.json")))
+
+
+class Trial:
+    """The change that is shown and not kept yet: what to go back to, in a
+    file, so that it does not matter who is still running."""
+
+    def __init__(self):
+        self.path = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/run/user/%d" % os.getuid(), "raye-desktop", "screens-trial.json")
+        os.makedirs(os.path.dirname(self.path), mode=0o700, exist_ok=True)
+
+    @contextlib.contextmanager
+    def alone(self):
+        with open(self.path + ".lock", "w", encoding="utf-8") as file:
+            fcntl.flock(file, fcntl.LOCK_EX)
+            yield
+
+    def get(self):
+        try:
+            found = json.loads(read(self.path))
+            before = [s for s in map(cleaned, found["before"]) if s]
+            return {"token": found["token"], "until": float(found["until"]), "before": before}
+        except (ValueError, KeyError, TypeError):
+            return None
+
+    def set(self, trial):
+        write(self.path, trial)
+
+    def end(self):
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(self.path)
+
+
+# --- the running session ----------------------------------------------------
+
+def wlr_randr(*args):
+    return subprocess.run(["wlr-randr", *args], capture_output=True, check=True, timeout=5, text=True).stdout
+
+
+def read_screens():
+    return json.loads(wlr_randr("--json"))
+
+
+def apply(wants, screens):
+    args = call(wants, screens)
+    if args:
+        wlr_randr(*args)
+
+
+def state(screens):
+    """The screens as they are now, in the form that is saved."""
+    out = []
+    for screen in screens:
+        mode = next((m for m in screen.get("modes", []) if m.get("current")), None)
+        out.append(cleaned({**screen, "connector": screen["name"], "enabled": bool(screen.get("enabled")),
+                            "mode": mode and {k: mode[k] for k in ("width", "height", "refresh")}}))
+    return out
+
+
+def same_screens(before, screens):
+    return sorted((s["connector"], identity(s)) for s in before) == sorted((s["name"], identity(s)) for s in screens)
+
+
+def is_over(found, screens):
+    """The time is up, or a screen came or went."""
+    return time.monotonic() > found["until"] or not same_screens(found["before"], screens)
+
+
+def arrange():
+    sets, screens = saved(), read_screens()
+    apply(remembered(sets, screens), screens)
+
+
+def restore(before):
+    """What was there before, for the screens that are still there."""
+    screens = read_screens()
+    apply({name: {k: s[k] for k in CHANGES if k in s} for name, s in paired(before, screens).items()}, screens)
+    return screens
+
+
+def go_back(trial, found):
+    screens = restore(found["before"])
+    trial.end()
+    if not same_screens(found["before"], screens):
+        arrange()
+
+
+def watch(token):
+    """Starts the program that goes back. A service of its own when it can: one
+    that belongs to Raye Settings would be stopped along with it."""
+    me = [os.path.abspath(__file__), "--expire", token]
+    keep = [arg for name in ("XDG_RUNTIME_DIR", "WAYLAND_DISPLAY", "XDG_CONFIG_HOME") if name in os.environ for arg in ("-E", name)]
+    with contextlib.suppress(OSError, subprocess.SubprocessError):
+        subprocess.run(["systemd-run", "--user", "--quiet", "--collect", *keep, "--", *me], capture_output=True, check=True, timeout=3)
+        return
+    subprocess.Popen(me, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+# --- the calls --------------------------------------------------------------
+
+def settle(start=False):
+    """At the sign-in, or when a screen came or went."""
+    trial = Trial()
+    with trial.alone():
+        if start:
+            trial.end()  # of a session that is gone
+        found = trial.get()
+        if not found:
+            arrange()
+        elif is_over(found, read_screens()):
+            go_back(trial, found)
+
+
+def show_list():
+    trial = Trial()
+    with trial.alone():
+        found = trial.get()
+        left = max(0, round(found["until"] - time.monotonic())) if found else 0
+        print(json.dumps({"trying": left, "screens": read_screens()}))
+
+
+def try_change(text):
+    trial = Trial()
+    with trial.alone():
+        running, screens = trial.get(), read_screens()
+        if running and is_over(running, screens):
+            go_back(trial, running)
+            running, screens = None, read_screens()
+        wants = checked(text, screens)
+        # a second change before the first is kept: going back undoes both
+        before = running["before"] if running else state(screens)
+        token = uuid.uuid4().hex
+        # first the way back, then the change
+        trial.set({"token": token, "until": time.monotonic() + TRIAL_SECONDS, "before": before})
+        try:
+            watch(token)
+            apply(wants, screens)
+        except (OSError, subprocess.SubprocessError):
+            # one screen may have changed before another refused; if this fails too, the way back waits
+            restore(state(screens))
+            if running:
+                trial.set(running)
+            else:
+                trial.end()
+            raise Refused("the screens did not take this change") from None
+
+
+def keep_change():
+    trial = Trial()
+    with trial.alone():
+        found, screens = trial.get(), read_screens()
+        if not found or is_over(found, screens):
+            raise Refused("there is nothing to keep")
+        others = [one for one in saved() if not is_set_of(one, screens)]
+        write(config("raye-desktop", "screens.json"), {"version": 1, "sets": [state(screens), *others][:SETS_KEPT]})
+        trial.end()
+
+
+def back(token=None):
+    trial = Trial()
+    with trial.alone():
+        found = trial.get()
+        if found and token in (None, found["token"]):
+            go_back(trial, found)
+
+
+def expire(token):
+    time.sleep(TRIAL_SECONDS)
+    end = time.monotonic() + GIVES_UP
+    while time.monotonic() < end:
+        try:
+            return back(token)
+        except (OSError, ValueError, subprocess.SubprocessError):
+            time.sleep(1)  # the screens may be changing just now; a new sign-in ends the wait
+    return None
+
+
+def main(args):
+    alone = {(): settle, ("--start",): lambda: settle(start=True), ("--list",): show_list, ("--keep",): keep_change, ("--back",): back}
+    with_text = {"--try": try_change, "--expire": expire}
+    if tuple(args) in alone:
+        return alone[tuple(args)]()
+    if len(args) == 2 and args[0] in with_text:
+        return with_text[args[0]](args[1])
+    if len(args) == 3:
+        kwin, ours, now = (read(name) for name in args)
+        screens = json.loads(now)
+        return print(" ".join(call(remembered(saved_sets(ours, kwin), screens), screens)))
+    raise Refused(__doc__)
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        main(sys.argv[1:])
+    except Refused as reason:
+        sys.exit(str(reason))
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        sys.exit("the screens cannot be read or set: %s" % error)

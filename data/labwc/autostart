@@ -11,7 +11,7 @@ raye-desktop-lock --graphics >/dev/null 2>&1 &
 graphics=$!
 
 # the size, place and rotation of each screen, before anything is drawn
-raye-desktop-screens >/dev/null 2>&1 || true
+raye-desktop-screens --start >/dev/null 2>&1 || true
 
 # The saved passwords: a password sign-in leaves their key with the wallet,
 # which waits for the session. Before the apps, so they find it open.
