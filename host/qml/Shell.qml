@@ -320,6 +320,10 @@ Item {
                 const p = desktopShell.activePanel()
                 if (p)
                     p.takeKeys()
+            } else if (what === "tasks") {
+                const p = desktopShell.activePanel()
+                if (p)
+                    p.openTasks()
             } else if (what === "centre" && desktopShell.actionCenter) {
                 desktopShell.toggle("quick", null)
             } else {

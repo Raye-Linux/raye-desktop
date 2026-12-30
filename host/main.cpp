@@ -3,7 +3,7 @@
 // feeds them from the Rust core.
 //
 //   raye-desktop-shell                 run the shell
-//   raye-desktop-shell --toggle WHAT         start, search, quick, centre, clipboard, desktop, quicklinks, taskbar
+//   raye-desktop-shell --toggle WHAT         start, search, quick, centre, clipboard, desktop, quicklinks, taskbar, tasks
 //   raye-desktop-shell --activate-task N     1..9
 //   raye-desktop-shell --osd WHAT            volume, brightness, ...
 //

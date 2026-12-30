@@ -49,6 +49,10 @@
     </overlay>
   </snapping>
 
+  <desktops number="2">
+    <popupTime>800</popupTime>
+  </desktops>
+
   <windowSwitcher preview="yes" outlines="yes" allWorkspaces="no">
     <osd show="yes" style="thumbnail" output="focused" />
     <fields>
@@ -128,6 +132,11 @@
     <!-- Window management -->
     <keybind key="A-Tab"><action name="NextWindow" /></keybind>
     <keybind key="A-S-Tab"><action name="PreviousWindow" /></keybind>
+    <keybind key="W-Tab"><action name="Execute" command="raye-desktop-shell --toggle tasks" /></keybind>
+    <keybind key="W-C-Left"><action name="GoToDesktop" to="left" /></keybind>
+    <keybind key="W-C-Right"><action name="GoToDesktop" to="right" /></keybind>
+    <keybind key="W-C-S-Left"><action name="SendToDesktop" to="left" follow="yes" /></keybind>
+    <keybind key="W-C-S-Right"><action name="SendToDesktop" to="right" follow="yes" /></keybind>
     <keybind key="A-F4"><action name="Close" /></keybind>
     <keybind key="W-Left"><action name="SnapToEdge" direction="left" /></keybind>
     <keybind key="W-Right"><action name="SnapToEdge" direction="right" /></keybind>

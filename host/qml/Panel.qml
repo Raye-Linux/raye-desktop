@@ -89,6 +89,11 @@ Window {
         taskBar.item.takeFocus()
     }
 
+    function openTasks() {
+        if (startRow.item && tasks.rows)
+            panel.shell.openTaskView(startRow.item, tasks.rows)
+    }
+
     HoverHandler {
         id: hover
         onHoveredChanged: {
@@ -172,7 +177,7 @@ Window {
                 onLoaded: {
                     item.startClicked.connect(() => panel.shell.toggle("start", panel))
                     item.searchClicked.connect(() => panel.shell.toggle("search", panel))
-                    item.taskViewClicked.connect(() => panel.shell.openTaskView(item, tasks.rows))
+                    item.taskViewClicked.connect(panel.openTasks)
                     item.quickLinksRequested.connect(() => panel.shell.openQuickLinks(panel))
                 }
                 Binding {
