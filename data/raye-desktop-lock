@@ -65,9 +65,16 @@ locker() {
     } 3>&1
 }
 
-# without 3D (most virtual machines) hyprlock locks but its picture stays black
+# software SECONDS: true without 3D (most virtual machines), where hyprlock
+# locks but its picture stays black. Asked once when the session starts, for a
+# cold disk answers too slowly for a lock; no answer counts as 3D.
 software() {
-    timeout 1 eglinfo -B -p wayland 2>/dev/null | grep -qiE 'llvmpipe|softpipe|swrast'
+    if [ ! -e "$MADE/graphics" ]; then
+        timeout "$1" eglinfo -B -p wayland > "$MADE/graphics.$$" 2>/dev/null
+        ! grep -qi renderer "$MADE/graphics.$$" || mv -f "$MADE/graphics.$$" "$MADE/graphics"
+        rm -f "$MADE/graphics.$$"
+    fi
+    grep -qiE 'llvmpipe|softpipe|swrast' "$MADE/graphics" 2>/dev/null
 }
 
 plain() {
@@ -87,13 +94,15 @@ case "${1:-}" in
     : > "$MADE/locked"
     rm -f "$MADE/ready"
     status=1
-    software || status=$(locker onLockLocked stdbuf -oL hyprlock -c "$MADE/hyprlock.conf")
+    software 1 || status=$(locker onLockLocked stdbuf -oL hyprlock -c "$MADE/hyprlock.conf")
     # without it, or when it breaks: the plain one, never an open screen
     [ "$status" = 0 ] || { rm -f "$MADE/ready"; status=$(plain); }
     [ "$status" = 0 ] || exit 1
     rm -f "$MADE/locked"
     ;;
 --idle)
+    mkdir -p "$MADE" && rm -f "$MADE/graphics"
+    software 15 &
     dark='wlopm --off "*"'
     light='wlopm --on "*"'
     lock=raye-desktop-lock
