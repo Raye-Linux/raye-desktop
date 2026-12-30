@@ -77,7 +77,31 @@ void openClipboard()
     for (const QString &folder : QStandardPaths::standardLocations(QStandardPaths::GenericConfigLocation))
         settings.prepend(folder + QStringLiteral("/klipperrc"));
     const QString history = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/raye/clipboard.json");
-    raye_clipboard_open(QFile::encodeName(settings.join(u'\n')).constData(), QFile::encodeName(history).constData());
+    Core::self()->openClipboard(QFile::encodeName(settings.join(u'\n')), QFile::encodeName(history));
+}
+
+// Win+V and Win+. close when something else gets the keys, as in Windows: the
+// panel leaves them to the window it pastes into and cannot see it itself
+void closeInputPanel(QGuiApplication &app)
+{
+    const auto close = [] {
+        auto dismiss = QDBusMessage::createMethodCall(QStringLiteral("org.raye.InputPanel"), QStringLiteral("/InputPanel"),
+                                                      QStringLiteral("org.raye.InputPanel"), QStringLiteral("dismiss"));
+        dismiss.setAutoStartService(false);
+        QDBusConnection::sessionBus().send(dismiss);
+    };
+    QObject::connect(Core::self(), &Core::changed, &app, [close, last = QString()]() mutable {
+        const QString front = Core::self()->front();
+        if (front.isEmpty() || front == last)
+            return; // none has them for a moment: the panel's own search, say
+        last = front;
+        close();
+    });
+    // the desktop, Start and the other parts of the shell
+    QObject::connect(&app, &QGuiApplication::focusWindowChanged, &app, [close](QWindow *window) {
+        if (window)
+            close();
+    });
 }
 
 // what starting up, popups and menus leave behind goes back to the system
@@ -184,6 +208,7 @@ int main(int argc, char **argv)
     QObject::connect(&app, &QGuiApplication::screenAdded, &plugged, qOverload<>(&QTimer::start));
     QObject::connect(&app, &QGuiApplication::screenRemoved, &plugged, qOverload<>(&QTimer::start));
     openClipboard();
+    closeInputPanel(app);
     trimHeap(app);
     return app.exec();
 }

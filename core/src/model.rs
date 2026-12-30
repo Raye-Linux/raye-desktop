@@ -121,6 +121,11 @@ impl Desk {
         self.order.remove(id);
     }
 
+    /// The window that has the keys.
+    pub fn front(&self) -> Option<&Window> {
+        self.windows.values().find(|w| w.active && w.ready)
+    }
+
     pub fn window(&self, id: &str) -> Option<&Window> {
         self.windows.get(id)
     }

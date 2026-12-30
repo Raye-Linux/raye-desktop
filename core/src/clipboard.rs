@@ -1,9 +1,11 @@
 //! The clipboard of the session: it notes what is copied (clips.rs), keeps
 //! it when the app it came from closes, and answers on D-Bus under Klipper's
 //! name and calls, so Win+V and Raye Settings work the same on Plasma and
-//! here. One thread, asleep until something is copied or asked.
+//! here. What is picked in Win+V or Win+. goes on to the window that has the
+//! keys. One thread, asleep until something is copied or asked.
 
 use crate::clips::{Clips, Settings};
+use crate::keys;
 use async_io::{Async, Timer};
 use futures_lite::{future, AsyncReadExt};
 use std::collections::HashMap;
@@ -12,7 +14,7 @@ use std::io::{PipeReader, Write};
 use std::os::fd::OwnedFd;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use wayland_client::globals::{registry_queue_init, GlobalListContents};
 use wayland_client::protocol::{wl_registry, wl_seat::WlSeat};
 use wayland_client::{event_created_child, Connection, Dispatch, EventQueue, Proxy, QueueHandle};
@@ -22,16 +24,22 @@ use wayland_protocols::ext::data_control::v1::client::{
     ext_data_control_offer_v1::{self as ext_offer, ExtDataControlOfferV1 as ExtOffer},
     ext_data_control_source_v1::{self as ext_source, ExtDataControlSourceV1 as ExtSource},
 };
+use wayland_protocols_misc::zwp_virtual_keyboard_v1::client::{
+    zwp_virtual_keyboard_manager_v1::ZwpVirtualKeyboardManagerV1 as KeyboardManager, zwp_virtual_keyboard_v1::ZwpVirtualKeyboardV1 as Keyboard,
+};
 use wayland_protocols_wlr::data_control::v1::client::{
     zwlr_data_control_device_v1::{self as wlr_device, ZwlrDataControlDeviceV1 as WlrDevice},
     zwlr_data_control_manager_v1::ZwlrDataControlManagerV1 as WlrManager,
     zwlr_data_control_offer_v1::{self as wlr_offer, ZwlrDataControlOfferV1 as WlrOffer},
     zwlr_data_control_source_v1::{self as wlr_source, ZwlrDataControlSourceV1 as WlrSource},
 };
+use zbus::message::Header;
 use zbus::object_server::SignalEmitter;
 
 const NAME: &str = "org.kde.klipper";
 const PATH: &str = "/klipper";
+/// Win+V and Win+. (raye-inputpanel)
+const PANEL: &str = "org.raye.InputPanel";
 
 /// On what we put there ourselves, to know it again.
 const OURS: &str = "application/x-raye-clipboard";
@@ -49,6 +57,8 @@ const RICH: [&str; 5] = [
     "image/png",
 ];
 
+/// After an emoji the clipboard gets back what it had, once the app has read it.
+const READ_BY_THEN: Duration = Duration::from_millis(600);
 /// An app that does not hand over what was copied in this time is left alone.
 const PATIENCE: Duration = Duration::from_secs(3);
 /// One format of one copy; more is not kept.
@@ -59,12 +69,16 @@ type Formats = HashMap<String, Arc<Vec<u8>>>;
 #[derive(Debug)]
 enum Do {
     Copy(String),
+    /// Copy, press the keys, and put back what was there before if so asked.
+    Paste { text: String, back: bool },
     Empty,
 }
 
 struct Inner {
     clips: Clips,
     current: String,
+    /// The panel looked at the clipboard: it does so before an emoji only.
+    looked: bool,
 }
 type Shared = Arc<Mutex<Inner>>;
 
@@ -104,11 +118,14 @@ impl Places {
     }
 }
 
+/// Says which app has the keys.
+pub type Front = Box<dyn Fn() -> String + Send>;
+
 /// Starts the thread; what goes wrong is said on stderr, and the clipboard
 /// then works without a history.
-pub fn open(places: Places) {
+pub fn open(places: Places, front: Front) {
     let run = move || {
-        if let Err(e) = future::block_on(run(places)) {
+        if let Err(e) = future::block_on(run(places, front)) {
             eprintln!("raye-desktop: no clipboard history: {e}");
         }
     };
@@ -123,26 +140,47 @@ struct Service {
     shared: Shared,
     places: Places,
     asks: async_channel::Sender<Do>,
+    /// labwc lets us press keys
+    keys: bool,
+}
+
+/// The panel, and not another program that uses Klipper's calls.
+async fn is_panel(header: &Header<'_>, bus: &zbus::Connection) -> bool {
+    let (Some(sender), Ok(name)) = (header.sender(), PANEL.try_into()) else { return false };
+    let Ok(dbus) = zbus::fdo::DBusProxy::new(bus).await else { return false };
+    dbus.get_name_owner(name).await.is_ok_and(|owner| *owner == *sender)
 }
 
 #[zbus::interface(name = "org.kde.klipper.klipper")]
 impl Service {
     #[zbus(name = "getClipboardContents")]
-    fn contents(&self) -> String {
-        lock(&self.shared).current.clone()
+    async fn contents(&self, #[zbus(header)] header: Header<'_>, #[zbus(connection)] bus: &zbus::Connection) -> String {
+        let panel = self.keys && is_panel(&header, bus).await;
+        let mut inner = lock(&self.shared);
+        inner.looked |= panel;
+        inner.current.clone()
     }
 
     #[zbus(name = "setClipboardContents")]
-    async fn set_contents(&self, text: String, #[zbus(signal_emitter)] to: SignalEmitter<'_>) {
+    async fn set_contents(
+        &self,
+        text: String,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] bus: &zbus::Connection,
+        #[zbus(signal_emitter)] to: SignalEmitter<'_>,
+    ) {
         if text.is_empty() {
             return;
         }
-        let changed = {
+        let panel = self.keys && is_panel(&header, bus).await;
+        let (changed, back) = {
             let mut inner = lock(&self.shared);
+            let back = panel && std::mem::take(&mut inner.looked);
             inner.current = text.clone();
-            inner.clips.add(&text)
+            // an emoji only passes through
+            (!back && inner.clips.add(&text), back)
         };
-        let _ = self.asks.try_send(Do::Copy(text));
+        let _ = self.asks.try_send(if panel { Do::Paste { text, back } } else { Do::Copy(text) });
         if changed {
             let _ = Service::updated(&to).await;
         }
@@ -304,9 +342,14 @@ struct Clipboard {
     shared: Shared,
     /// the last copy, for when its app closes; none for a secret
     held: Option<Arc<Formats>>,
+    seat: WlSeat,
+    keyboards: Option<KeyboardManager>,
+    front: Front,
+    /// what goes back on the clipboard, and when
+    before: Option<(Instant, Arc<Formats>)>,
 }
 
-async fn run(places: Places) -> Result<(), String> {
+async fn run(places: Places, front: Front) -> Result<(), String> {
     let connection = Connection::connect_to_env().map_err(|e| format!("no Wayland session: {e}"))?;
     let (globals, queue) = registry_queue_init::<State>(&connection).map_err(|e| e.to_string())?;
     let handle = queue.handle();
@@ -319,12 +362,13 @@ async fn run(places: Places) -> Result<(), String> {
     };
     let seat: WlSeat = globals.bind(&handle, 1..=9, ()).map_err(|e| e.to_string())?;
     let device = manager.get_data_device(&seat, &handle);
+    let keyboards: Option<KeyboardManager> = globals.bind(&handle, 1..=1, ()).ok();
 
-    let shared = Arc::new(Mutex::new(Inner { clips: Clips::open(&places.history, places.read()), current: String::new() }));
+    let shared = Arc::new(Mutex::new(Inner { clips: Clips::open(&places.history, places.read()), current: String::new(), looked: false }));
     let (asks, asked) = async_channel::unbounded();
     let said = |e: zbus::Error| e.to_string();
-    let bus = serve(None, Service { shared: shared.clone(), places, asks }).await.map_err(said)?;
-    let clipboard = Clipboard { connection, manager, device, handle, state: State::default(), shared, held: None };
+    let bus = serve(None, Service { shared: shared.clone(), places, asks, keys: keyboards.is_some() }).await.map_err(said)?;
+    let clipboard = Clipboard { connection, manager, device, handle, state: State::default(), shared, held: None, seat, keyboards, front, before: None };
     let turning = bus.executor().clone();
     let work = async {
         // plasmashell has it when it took over from us
@@ -358,14 +402,26 @@ impl Clipboard {
             }
             let _ = queue.flush();
             let Some(guard) = queue.prepare_read() else { continue };
+            let due = self.before.as_ref().map(|(when, _)| *when);
             let ask = future::or(async { asked.recv().await.ok() }, async {
-                let _ = socket.readable().await;
+                let news = async {
+                    let _ = socket.readable().await;
+                };
+                match due {
+                    Some(when) => future::or(news, async { Timer::at(when).await; }).await,
+                    None => news.await,
+                }
                 None
             });
             match ask.await {
-                Some(Do::Copy(text)) => self.give(with_text(text)),
+                Some(Do::Copy(text)) => {
+                    self.before = None;
+                    self.give(with_text(text));
+                }
+                Some(Do::Paste { text, back }) => self.paste(text, back),
                 Some(Do::Empty) => {
                     self.held = None;
+                    self.before = None;
                     self.device.set_selection(None);
                 }
                 None => {
@@ -377,7 +433,28 @@ impl Clipboard {
                     }
                 }
             }
+            self.put_back();
         }
+    }
+
+    fn paste(&mut self, text: String, back: bool) {
+        // of two emoji in a row the first one is not what was there before
+        let before = self.before.take().map(|(_, formats)| formats).or_else(|| self.held.clone());
+        self.before = before.filter(|_| back).map(|formats| (Instant::now() + READ_BY_THEN, formats));
+        self.give(with_text(text));
+        let Some(manager) = &self.keyboards else { return };
+        if let Err(e) = keys::paste(manager, &self.seat, &self.handle, keys::is_terminal(&(self.front)())) {
+            eprintln!("raye-desktop: what was picked is on the clipboard but could not be pasted: {e}");
+        }
+    }
+
+    fn put_back(&mut self) {
+        let Some((_, formats)) = self.before.take_if(|(when, _)| *when <= Instant::now()) else { return };
+        let mut formats = (*formats).clone();
+        formats.remove(ONLY_IF_EMPTY);
+        let text = formats.get(TEXTS[0]).map(|t| String::from_utf8_lossy(t).into_owned()).unwrap_or_default();
+        lock(&self.shared).current = text;
+        self.give(formats);
     }
 
     /// The clipboard changed. True when the history did.
@@ -399,6 +476,7 @@ impl Clipboard {
             offer.destroy();
             return false;
         }
+        self.before = None; // the user copied something meanwhile
         let formats = self.read(&offer, &news.formats).await;
         offer.destroy();
         let text = formats.get(TEXTS[0]).map(|t| String::from_utf8_lossy(t).replace('\0', "")).unwrap_or_default();
@@ -598,7 +676,7 @@ macro_rules! silent {
         }
     )*};
 }
-silent!(ExtManager => (), WlrManager => (), WlSeat => (), wl_registry::WlRegistry => GlobalListContents);
+silent!(KeyboardManager => (), Keyboard => (), ExtManager => (), WlrManager => (), WlSeat => (), wl_registry::WlRegistry => GlobalListContents);
 
 #[cfg(test)]
 mod tests {
@@ -625,7 +703,7 @@ mod tests {
     fn a_password_never_enters_the_history_nor_its_file() {
         let dir = std::env::temp_dir().join(format!("raye-secret-{}", std::process::id()));
         let file = dir.join("clipboard.json");
-        let mut inner = Inner { clips: Clips::open(&file, Settings::default()), current: String::new() };
+        let mut inner = Inner { clips: Clips::open(&file, Settings::default()), current: String::new(), looked: false };
         let offer = |f: &[&str]| f.iter().map(|f| f.to_string()).collect::<Vec<_>>();
         assert!(inner.note("plain".into(), is_secret(&offer(&["text/plain"]))));
         assert!(!inner.note("hunter2".into(), is_secret(&offer(&["text/plain", "x-kde-passwordManagerHint"]))));
@@ -647,9 +725,9 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("raye-clipboard-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let places = Places { settings: vec![dir.join("klipperrc")], history: dir.join("clipboard.json") };
-        let shared = Arc::new(Mutex::new(Inner { clips: Clips::open(&places.history, places.read()), current: String::new() }));
+        let shared = Arc::new(Mutex::new(Inner { clips: Clips::open(&places.history, places.read()), current: String::new(), looked: false }));
         let (asks, asked) = async_channel::unbounded();
-        let service = Service { shared, places, asks };
+        let service = Service { shared, places, asks, keys: true };
         let at = address.trim().to_owned();
         let serving = at.clone();
         std::thread::spawn(move || {
@@ -681,6 +759,20 @@ mod tests {
         assert_eq!(proxy.call::<_, _, String>("getClipboardHistoryItem", &(-1i32,)).unwrap(), "");
         assert_eq!(proxy.call::<_, _, String>("getClipboardContents", &()).unwrap(), "two");
         assert!(matches!(asked.recv_blocking(), Ok(Do::Copy(t)) if t == "one"));
+        assert!(matches!(asked.recv_blocking(), Ok(Do::Copy(t)) if t == "two"));
+
+        // the panel: an item of the history is pasted and stays, an emoji
+        // passes through; other programs only copy, whatever they looked at
+        let panel = zbus::blocking::connection::Builder::address(at.as_str()).unwrap().name(PANEL).unwrap().build().unwrap();
+        let picks = zbus::blocking::Proxy::new(&panel, NAME, PATH, "org.kde.klipper.klipper").unwrap();
+        picks.call::<_, _, ()>("setClipboardContents", &("one",)).unwrap();
+        assert!(matches!(asked.recv_blocking(), Ok(Do::Paste { text, back: false }) if text == "one"));
+        assert_eq!(picks.call::<_, _, String>("getClipboardContents", &()).unwrap(), "one");
+        proxy.call::<_, _, ()>("setClipboardContents", &("two",)).unwrap();
+        assert!(matches!(asked.recv_blocking(), Ok(Do::Copy(t)) if t == "two"));
+        picks.call::<_, _, ()>("setClipboardContents", &("\u{1f600}",)).unwrap();
+        assert!(matches!(asked.recv_blocking(), Ok(Do::Paste { back: true, .. })));
+        assert_eq!(proxy.call::<_, _, Vec<String>>("getClipboardHistoryMenu", &()).unwrap(), ["two", "one"]);
         std::fs::write(dir.join("klipperrc"), "[General]\nMaxClipItems=1\nKeepClipboardContents=false\n").unwrap();
         proxy.call::<_, _, ()>("reloadConfig", &()).unwrap();
         assert_eq!(proxy.call::<_, _, Vec<String>>("getClipboardHistoryMenu", &()).unwrap(), ["two"]);

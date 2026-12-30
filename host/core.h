@@ -32,12 +32,18 @@ public:
 
     bool isOpen() const { return m_core != nullptr; }
     QJsonDocument windows() const { return take(raye_core_windows(m_core)); }
+    // the window that has the keys, empty when none has
+    QString front() const { return take(raye_core_front(m_core)).array().at(0).toString(); }
     QJsonDocument rows(const QByteArray &question) const { return take(raye_core_rows(m_core, question.constData())); }
     QJsonDocument move(const QByteArray &question, int from, int to) const
     {
         return take(raye_core_move(m_core, question.constData(), uint32_t(from), uint32_t(to)));
     }
     void act(const QString &window, Action action) const { raye_core_act(m_core, window.toUtf8().constData(), action); }
+    void openClipboard(const QByteArray &settings, const QByteArray &history) const
+    {
+        raye_clipboard_open(m_core, settings.constData(), history.constData());
+    }
     // a screen as the core has it
     static QJsonArray rect(const QRect &r) { return {r.x(), r.y(), r.width(), r.height()}; }
     Q_INVOKABLE void toggleDesktop() const { raye_core_toggle_desktop(m_core); }

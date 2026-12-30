@@ -20,6 +20,7 @@ void raye_notifications_ask(const RayeNotifications *server, const char *what, u
 struct RayeCore;
 RayeCore *raye_core_open(void (*changed)(void *), void *context);
 char *raye_core_windows(const RayeCore *core);
+char *raye_core_front(const RayeCore *core);
 char *raye_core_rows(const RayeCore *core, const char *question);
 char *raye_core_move(const RayeCore *core, const char *question, uint32_t from, uint32_t to);
 void raye_core_screens(const RayeCore *core, const char *screens);
@@ -40,6 +41,6 @@ RayeDrives *raye_drives_open(void (*changed)(void *), void *context);
 void raye_drives_close(RayeDrives *drives);
 char *raye_drives_state(const RayeDrives *drives);
 void raye_drives_ask(const RayeDrives *drives, uint32_t what, const char *id);
-void raye_clipboard_open(const char *settings, const char *history);
+void raye_clipboard_open(const RayeCore *core, const char *settings, const char *history);
 void raye_core_free(char *text);
 }

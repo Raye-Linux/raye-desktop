@@ -275,6 +275,12 @@ impl Link {
         f(&mut lock(&self.shared).desk)
     }
 
+    /// Says which app has the keys, from any thread.
+    pub fn front_app(&self) -> impl Fn() -> String + Send + 'static {
+        let shared = self.shared.clone();
+        move || lock(&shared).desk.front().map(|w| w.app_id.clone()).unwrap_or_default()
+    }
+
     pub fn act(&self, id: &str, action: Action) {
         let mut shared = lock(&self.shared);
         if let Some(handle) = shared.handles.get(id).cloned() {

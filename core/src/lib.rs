@@ -9,6 +9,7 @@ pub mod clipboard;
 pub mod clips;
 pub mod drives;
 pub mod icons;
+mod keys;
 pub mod link;
 pub mod notifications;
 pub mod model;
@@ -133,6 +134,16 @@ pub unsafe extern "C" fn raye_core_act(link: *const Link, window: *const c_char,
     }
 }
 
+/// The window that has the keys, null when none has.
+///
+/// # Safety
+/// As raye_core_windows.
+#[no_mangle]
+pub unsafe extern "C" fn raye_core_front(link: *const Link) -> *mut c_char {
+    let Some(link) = link.as_ref() else { return give(&()) };
+    give(&link.with_desk(|d| d.front().map(|w| [w.id.clone()])))
+}
+
 /// Shows the desktop, or the windows again.
 ///
 /// # Safety
@@ -245,13 +256,18 @@ pub unsafe extern "C" fn raye_icons_next(cells: *const c_char, from: u32, x: i32
 /// the files to read, the user's last, one a line; `history`: our own file.
 ///
 /// # Safety
-/// Both are NUL-terminated strings.
+/// `link` comes from raye_core_open, both others are NUL-terminated strings.
 #[no_mangle]
-pub unsafe extern "C" fn raye_clipboard_open(settings: *const c_char, history: *const c_char) {
-    clipboard::open(clipboard::Places {
+pub unsafe extern "C" fn raye_clipboard_open(link: *const Link, settings: *const c_char, history: *const c_char) {
+    let places = clipboard::Places {
         settings: read(settings).lines().map(Into::into).collect(),
         history: read(history).into(),
-    });
+    };
+    let front: clipboard::Front = match link.as_ref() {
+        Some(link) => Box::new(link.front_app()),
+        None => Box::new(String::new),
+    };
+    clipboard::open(places, front);
 }
 
 /// # Safety
