@@ -22,7 +22,7 @@ class Notifications : public QAbstractListModel
 public:
     static Notifications *self();
     static Notifications *create(QQmlEngine *, QJSEngine *);
-    static void registerViewAdapters();
+    static void registerViewAdapters(QQmlEngine &engine);
     int rowCount(const QModelIndex &parent = {}) const override;
     QHash<int, QByteArray> roleNames() const override;
     QVariant data(const QModelIndex &index, int role) const override;

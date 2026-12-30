@@ -42,9 +42,9 @@ private Q_SLOTS:
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
         qputenv("XDG_STATE_HOME", dir.path().toUtf8());
-        Notifications::registerViewAdapters();
         auto *model = Notifications::self();
         QQmlEngine engine;
+        Notifications::registerViewAdapters(engine);
         QQmlComponent component(&engine);
         component.setData(R"(
             import QtQml

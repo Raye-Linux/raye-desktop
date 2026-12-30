@@ -66,6 +66,9 @@ qt_add_qml_module(raye-desktop-shell
 # bytecode only: Qt 6.10's C++ for calls on Folder View's model (refresh,
 # paste, undo from the menu) goes through a null pointer and ends the shell
 set_target_properties(raye-desktop-shell PROPERTIES QT_QMLCACHEGEN_ARGUMENTS "--only-bytecode")
+# what the views import by a name of Plasma's, before the one on the disk
+set_source_files_properties(host/compat/qmldir PROPERTIES QT_RESOURCE_ALIAS org/kde/notificationmanager/qmldir)
+qt_add_resources(raye-desktop-shell compat PREFIX /raye-compat FILES host/compat/qmldir)
 target_link_libraries(raye-desktop-shell PRIVATE core
     Qt6::Gui Qt6::Widgets Qt6::Qml Qt6::Quick Qt6::DBus
     KF6::ConfigCore KF6::CoreAddons KF6::I18n KF6::I18nQml PkgConfig::GIO KF6::WindowSystem

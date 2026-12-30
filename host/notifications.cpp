@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "notifications.h"
 
+#include "appinfo.h"
+
 #include <QJsonDocument>
 #include <QQmlEngine>
 #include <QStandardPaths>
@@ -47,7 +49,13 @@ void Notifications::refresh()
     for (const auto &value : entries) {
         auto row = value.toMap();
         row.insert(u"applicationName"_s, row.value(u"appName"_s));
-        row.insert(u"applicationIconName"_s, row.value(u"appIcon"_s));
+        // an app often gives only the name of its desktop entry
+        const QString entry = row.value(u"desktopEntry"_s).toString();
+        const QVariantMap app = entry.isEmpty() ? QVariantMap() : AppInfo::find(entry);
+        const QString icon = row.value(u"appIcon"_s).toString();
+        row.insert(u"applicationIconName"_s, icon.isEmpty() ? app.value(u"icon"_s).toString() : icon);
+        if (row.value(u"appName"_s).toString().isEmpty())
+            row.insert(u"applicationName"_s, app.value(u"name"_s));
         row.insert(u"created"_s, QDateTime::fromMSecsSinceEpoch(row.value(u"createdMs"_s).toLongLong()));
         row.insert(u"type"_s, 1);
         const auto actions = row.take(u"actions"_s).toStringList();
@@ -119,9 +127,12 @@ ActionCenterHistory::ActionCenterHistory()
     connect(Notifications::self(), &Notifications::changed, this, &ActionCenterHistory::changed);
 }
 
-void Notifications::registerViewAdapters()
+void Notifications::registerViewAdapters(QQmlEngine &engine)
 {
-    // Compatibility import used by the installed quick settings views.
+    // The installed quick settings views import this module. Where Plasma is
+    // installed too there is one on the disk, with a server of its own: ours
+    // (compat/qmldir) is looked for first.
+    engine.addImportPath(u":/raye-compat"_s);
     qmlRegisterType<FocusSettings>("org.kde.notificationmanager", 1, 0, "Settings");
     qmlRegisterType<ActionCenterHistory>("org.kde.notificationmanager", 1, 0, "Notifications");
 }

@@ -144,10 +144,10 @@ int main(int argc, char **argv)
     QObject::connect(Core::self(), &Core::ended, &app, [] { QCoreApplication::exit(1); });
 
     // the notifications of every app come to this shell
-    Notifications::registerViewAdapters();
     Notifications::self();
 
     QQmlApplicationEngine engine;
+    Notifications::registerViewAdapters(engine);
     KLocalization::setupLocalizedContext(&engine);
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); },
                      Qt::QueuedConnection);
