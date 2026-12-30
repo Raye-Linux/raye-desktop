@@ -120,4 +120,10 @@ TestCase {
         compare(events[0].start.getHours(), 9)
         compare(Logic.parseAgenda("no answer").length, 0)
     }
+
+    function test_aNotificationLeavesTheQuickSettingsFree() {
+        compare(Logic.toastLift(0, 100, 1000), 0)
+        compare(Logic.toastLift(282, 100, 1032), 282)
+        compare(Logic.toastLift(950, 100, 1000), 0)
+    }
 }

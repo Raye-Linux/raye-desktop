@@ -78,6 +78,11 @@ void Views::setLayerCorner(QObject *layer, const QPoint &corner)
     layer->setProperty("margins", QVariant::fromValue(QMargins(corner.x(), corner.y(), 0, 0)));
 }
 
+void Views::setLayerMargins(QObject *layer, int top, int bottom)
+{
+    layer->setProperty("margins", QVariant::fromValue(QMargins(0, top, 0, bottom)));
+}
+
 Views::Views(QObject *parent)
     : QObject(parent)
 {

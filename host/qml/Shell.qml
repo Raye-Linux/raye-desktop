@@ -115,6 +115,9 @@ Item {
     ToastPopup {
         property var panel: panels.count > 0 ? panels.objectAt(0) : null
         screen: panel ? panel.screen : Qt.application.screens[0]
+        // by place: two of QML's objects for one screen are never equal
+        taken: screen.virtualX === quick.screen.virtualX && screen.virtualY === quick.screen.virtualY ? quick.taken : 0
+        space: quick.spaceHeight
         suppressed: centre.open || (desktopShell.actionCenter && quick.open)
     }
     TrayPopup {

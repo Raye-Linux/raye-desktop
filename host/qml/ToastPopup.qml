@@ -5,9 +5,17 @@ import org.kde.layershell as LayerShell
 import org.raye.desktop
 import org.raye.shell
 
+import "shelllogic.js" as Logic
+
 Window {
     id: popup
     property bool suppressed: false
+    // what an open panel has of this corner, and the height there is
+    property int taken: 0
+    property int space: 0
+    readonly property int lift: Logic.toastLift(taken, height, space)
+    onLiftChanged: Views.setLayerMargins(popup.LayerShell.Window, top ? lift : 0, top ? 0 : lift)
+    onTopChanged: liftChanged()
     readonly property var note: Notifications.toast
     readonly property bool top: ShellTokens.barEdge === "top"
     width: 368

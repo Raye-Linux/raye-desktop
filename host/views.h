@@ -38,6 +38,7 @@ public:
     // the distance of a layer surface from the top left corner of its screen;
     // `layer`: LayerShell.Window, whose margins QML cannot write
     Q_INVOKABLE static void setLayerCorner(QObject *layer, const QPoint &corner);
+    Q_INVOKABLE static void setLayerMargins(QObject *layer, int top, int bottom);
     // contents/ui/<file> of an applet, empty when it is not installed
     Q_INVOKABLE QUrl url(const QString &applet, const QString &file) const;
     // a file of the Raye on-screen display (raye-shell's shell/osd, linked from

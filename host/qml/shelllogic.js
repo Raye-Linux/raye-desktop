@@ -211,3 +211,9 @@ function parseAgenda(text) {
         color: String(e.color || ""), holiday: !!e.holiday
     })).filter(e => !isNaN(e.start.getTime()) && !isNaN(e.end.getTime()))
 }
+
+// A notification goes next to the open quick settings, not over them; when
+// there is no room it stays in its corner.
+function toastLift(taken, height, space) {
+    return taken > 0 && taken + height <= space ? taken : 0
+}
