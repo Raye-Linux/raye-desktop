@@ -9,6 +9,11 @@ target_include_directories(tst_lastpicture PRIVATE ../host)
 target_link_libraries(tst_lastpicture PRIVATE Qt6::Qml Qt6::Test)
 add_test(NAME lastpicture COMMAND tst_lastpicture)
 
+add_executable(tst_graphics tst_graphics.cpp ../host/graphics.h)
+target_include_directories(tst_graphics PRIVATE ../host)
+target_link_libraries(tst_graphics PRIVATE Qt6::Core Qt6::Test)
+add_test(NAME graphics COMMAND tst_graphics)
+
 add_executable(tst_plasmascript tst_plasmascript.cpp ../host/plasmascript.cpp ../host/plasmascript.h)
 target_include_directories(tst_plasmascript PRIVATE ../host)
 target_link_libraries(tst_plasmascript PRIVATE Qt6::Qml Qt6::Test KF6::ConfigCore)

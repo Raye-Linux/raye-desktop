@@ -33,11 +33,16 @@ run killed 1 "swaylock " 1
 rm -f "$made/graphics"
 SLOW=1 run opened 0 "swaylock " 0
 [ "$(ls "$made" | grep -c graphics)" = 0 ] || fail "half an answer is kept"
-# asked at the start of the session, a slow answer is there for the lock
-CARD='AMD Radeon' SLOW=1 sh "$script" --idle
+# asked at the start of the session, a slow answer is there for the lock, and
+# what an earlier session left does not count
+echo 'OpenGL core profile renderer: llvmpipe' > "$made/graphics"
+CARD='AMD Radeon' SLOW=1 sh "$script" --graphics
 SLOW=1 run opened 0 "hyprlock " 0
 SLOW=1 run broken 0 "hyprlock swaylock " 0
 [ "$(ls "$made" | grep -c graphics)" = 1 ] || fail "files are left"
+rm -f "$made/graphics"
+SLOW=1 sh "$script" --idle
+grep -q llvmpipe "$made/graphics" || fail "not asked again without an answer"
 rm -f "$made/graphics"
 
 # the picture speaks the session's language, or English; never a ring at rest

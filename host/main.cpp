@@ -10,6 +10,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "core.h"
+#include "graphics.h"
 #include "lastpicture.h"
 #include "sessionend.h"
 #include "shellbus.h"
@@ -152,6 +153,12 @@ int main(int argc, char **argv)
     // the notifications of every app come to this shell
     Notifications::self();
     SessionEnd::serve(&app);
+
+    // here and not with QT_QUICK_BACKEND, which the apps started from here
+    // would get too; setting it by hand still counts
+    if (!qEnvironmentVariableIsSet("QT_QUICK_BACKEND")
+        && Graphics::without3d(qEnvironmentVariable("XDG_RUNTIME_DIR") + QStringLiteral("/raye-desktop/graphics")))
+        QQuickWindow::setGraphicsApi(QSGRendererInterface::Software);
 
     QQmlApplicationEngine engine;
     Notifications::registerViewAdapters(engine);

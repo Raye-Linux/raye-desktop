@@ -6,6 +6,10 @@ dbus-update-activation-environment --systemd \
     XDG_SEAT XDG_SEAT_PATH XDG_SESSION_PATH XDG_DATA_DIRS XDG_MENU_PREFIX QT_QPA_PLATFORM QT_QPA_PLATFORMTHEME \
     XCURSOR_THEME XCURSOR_SIZE LABWC_PID RAYE_PROFILE RAYE_DESKTOP >/dev/null 2>&1 || true
 
+# is there 3D? Asked beside the rest, the shell wants to know before it draws
+raye-desktop-lock --graphics >/dev/null 2>&1 &
+graphics=$!
+
 # the size, place and rotation of each screen, before anything is drawn
 raye-desktop-screens >/dev/null 2>&1 || true
 
@@ -28,5 +32,6 @@ for agent in /usr/lib/*/libexec/raye-polkit-agent /usr/libexec/raye-polkit-agent
     fi
 done
 
+wait "$graphics"
 # the shell, Raye's services and the apps that start with the session
 systemctl --user start raye-desktop-session.target >/dev/null 2>&1 || raye-desktop-shell >/dev/null 2>&1 &

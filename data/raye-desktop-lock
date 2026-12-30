@@ -5,6 +5,8 @@
 #   raye-desktop-lock --run   the lock screen (raye-desktop-lock.service)
 #   raye-desktop-lock --idle  lock when nobody is there and before sleep
 #                             (raye-desktop-idle.service)
+#   raye-desktop-lock --graphics  ask for 3D when the session starts, for the
+#                             lock and for the shell (host/graphics.h)
 #
 # labwc itself holds the lock: when the lock screen ends any other way than by
 # the right password, every screen stays covered, no key reaches an app, and
@@ -108,9 +110,13 @@ case "${1:-}" in
     [ "$status" = 0 ] || exit 1
     rm -f "$MADE/locked"
     ;;
---idle)
+--graphics)
     mkdir -p "$MADE" && rm -f "$MADE/graphics"
-    software 15 &
+    software 4
+    exit 0
+    ;;
+--idle)
+    mkdir -p "$MADE" && software 15 & # when the start had no answer in time
     dark='wlopm --off "*"'
     light='wlopm --on "*"'
     lock=raye-desktop-lock
