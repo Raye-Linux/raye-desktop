@@ -67,6 +67,10 @@
       <action name="ToggleFullscreen" />
     </windowRule>
     <windowRule identifier="fl64.exe" serverDecoration="yes" />
+    <!-- Files draws its own title row; the border keeps the edges to resize by -->
+    <windowRule identifier="org.kde.dolphin" type="normal">
+      <action name="SetDecorations" decorations="border" forceSSD="yes" />
+    </windowRule>
   </windowRules>
 
   <keyboard>
