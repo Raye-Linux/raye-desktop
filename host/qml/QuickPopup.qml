@@ -16,9 +16,11 @@ Flyout {
     // the Windows 10 look: the whole side of the screen, against its edges
     readonly property bool fullSide: !!panelLoader.item && panelLoader.item.actionCenter
 
-    // how far it reaches from the taskbar's side, for the notifications
+    // how far it reaches from the taskbar's side, for the notifications; the
+    // panel's own height, for its frame may keep more
     readonly property int taken: !open || fullSide || !frame.item ? 0
-                                 : ShellTokens.barEdge === "top" ? frame.at.y + frame.height - 2 * frame.m : spaceHeight - frame.at.y
+                                 : ShellTokens.barEdge === "top" ? frame.y + panelLoader.height - frame.m
+                                 : spaceHeight - frame.y - panelLoader.y - frame.m
 
     onOutsideClicked: close()
 
