@@ -16,6 +16,8 @@ raye-desktop (0.2.0) resolute; urgency=medium
     desktop gets the keys.
   * On PCs without 3D the shell draws with Qt's software renderer, which takes
     far less memory.
+  * The taskbar stays when the only screen is unplugged or a text console is
+    opened, and always comes back after a crash.
 
  -- techoraye <techoraye@users.noreply.github.com>  Wed, 30 Dec 2026 13:50:00 +0000
 

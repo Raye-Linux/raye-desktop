@@ -5,8 +5,8 @@ PartOf=graphical-session.target
 After=graphical-session-pre.target
 Before=graphical-session.target
 ConditionEnvironment=RAYE_DESKTOP=1
-StartLimitIntervalSec=60s
-StartLimitBurst=5
+# never gives up: without it there is no taskbar until the next sign-in
+StartLimitIntervalSec=0
 
 [Service]
 Type=dbus
@@ -18,5 +18,8 @@ Restart=always
 KillMode=process
 RestartMode=direct
 RestartSec=200ms
+# slower each time, for one that ends at every start
+RestartSteps=5
+RestartMaxDelaySec=2s
 Slice=session.slice
 TimeoutStartSec=20s

@@ -128,6 +128,9 @@ int main(int argc, char **argv)
     app.setApplicationName(QStringLiteral("raye-desktop-shell"));
     app.setDesktopFileName(QStringLiteral("org.raye.desktopshell"));
     app.setQuitOnLastWindowClosed(false);
+    // nor when a job ends while there is no screen, and so no window: a text
+    // console, the only screen unplugged
+    app.setQuitLockEnabled(false);
 
     QCommandLineParser parser;
     parser.addHelpOption();
